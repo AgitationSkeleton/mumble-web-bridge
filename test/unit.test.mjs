@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { readFile, mkdtemp, writeFile, symlink, mkdir } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { scanAssets, serveAssets } from '../server/static-assets.mjs';
+import { localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
+import { RangeSet, subjectKey, parseCidr } from '../server/iprange.mjs';
+import { parseClientVoice, buildVoice, decode, MSG_NAME } from '../public/proto.js';
+import { findUrl, checkName, htmlToText } from '../server/filters.mjs';
+
+const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
+
+async function serve(root, t) {
+  await scanAssets(root);
+  const server = http.createServer((req, res) => serveAssets(req, res));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  return 'http://127.0.0.1:' + server.address().port + '/';
+}
+
+test('static: every client file served byte-exact with security headers', async (t) => {
+  const url = await serve(PUBLIC, t);
+  for (const name of ['index.html', 'app.js', 'proto.js', 'style.css', 'underwater.js', 'listening.js', 'config.js', 'icons/mumble.svg']) {
+    const r = await fetch(url + name);
+    assert.equal(r.status, 200, name);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(r.headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/);
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), await readFile(path.join(PUBLIC, name)));
+  }
+  assert.equal((await fetch(url, { method: 'HEAD' })).status, 200);
+  assert.equal((await fetch(url, { method: 'POST' })).status, 405);
+  for (const bad of ['unlisted.txt', '../package.json', '..%2fpackage.json', '%2e%2e/server/bridge.mjs', 'icons/../../package.json', '.git/config', 'ICONS/mumble.png', 'index.html%00.png'])
+    assert.equal((await fetch(url + bad)).status, 404, bad);
+});
+
+test('static: symlinks, dotfiles and unknown types are never listed', async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'mwstatic-'));
+  await writeFile(path.join(dir, 'index.html'), 'ok');
+  await writeFile(path.join(dir, '.env'), 'SECRET=1');
+  await writeFile(path.join(dir, 'notes.md'), 'x');
+  await mkdir(path.join(dir, 'sub'));
+  await writeFile(path.join(dir, 'sub', 'a.js'), '1');
+  let linked = false;
+  try { await symlink(path.join(os.tmpdir()), path.join(dir, 'link')); linked = true; } catch {}
+  const url = await serve(dir, t);
+  assert.equal((await fetch(url)).status, 200);
+  assert.equal((await fetch(url + 'sub/a.js')).status, 200);
+  for (const bad of ['.env', 'notes.md']) assert.equal((await fetch(url + bad)).status, 404, bad);
+  if (linked) assert.equal((await fetch(url + 'link/anything')).status, 404);
+});
+
+test('speech: local voices only, bounded plain text, event gating', () => {
+  const remote = { default: true, localService: false }, local = { lang: 'en-US', localService: true };
+  assert.equal(localVoice([remote]), null);
+  assert.equal(localVoice([remote, local]), local);
+  assert.equal(Array.from(speechText('a'.repeat(500))).length, 240);
+  assert.equal(speechText('Read https://example.org now'), 'Read link now');
+  assert.equal(speechText('<speak><prosody rate="x-fast">hi</prosody></speak>').includes('<'), false);
+  assert.deepEqual([speakerGain(160, true), speakerGain(-1, false), speakerGain(300, false), speakerGain(NaN, false)], [0, 0, 2, 1]);
+  const s = { enabled: true, synced: true, chat: true, chatAllowed: true, status: true, generation: 1 };
+  const e = { kind: 'chat', generation: 1 };
+  assert.ok(maySpeak(e, s));
+  for (const c of [{ private: true }, { muted: true }, { self: true }, { generation: 0 }, { kind: 'debug' }]) assert.equal(maySpeak({ ...e, ...c }, s), false);
+  for (const c of [{ enabled: false }, { synced: false }, { deaf: true }, { transmitting: true }, { chatAllowed: false }]) assert.equal(maySpeak(e, { ...s, ...c }), false);
+  assert.ok(maySpeak({ ...e, private: true }, { ...s, privateOptIn: true }));
+});
+
+test('ip ranges: v4/v6 CIDR, merge, /64 grouping', () => {
+  const r = new RangeSet();
+  for (const c of ['10.0.0.0/8', '203.0.113.7', '2001:db8::/32', '1.2.3.0/24', '1.2.4.0/24', 'garbage', '300.1.1.1/8', '1.2.3.4/33']) r.add(c);
+  r.finish();
+  assert.equal(r.v4.length, 3);   // 1.2.3/24 + 1.2.4/24 merged
+  for (const ip of ['10.255.0.1', '203.0.113.7', '::ffff:10.1.1.1', '2001:db8:1::5', '1.2.4.200']) assert.ok(r.has(ip), ip);
+  for (const ip of ['11.0.0.1', '203.0.113.8', '2001:db9::1', 'not-an-ip', '']) assert.equal(r.has(ip), false, ip);
+  assert.equal(subjectKey('2001:db8:980:1432:6700:2e9e:c3c4:a53a'), '2001:db8:980:1432::/64');
+  assert.equal(subjectKey('2001:db8:980:1432::1'), '2001:db8:980:1432::/64');
+  assert.equal(subjectKey('::ffff:8.8.8.8'), '8.8.8.8');
+  assert.equal(parseCidr('1.2.3.4/0').start, 0n);
+});
+
+test('voice: strict client packet parser', () => {
+  const ok = buildVoice(42, new Uint8Array([1, 2, 3]), true);
+  const v = parseClientVoice(ok);
+  assert.equal(v.sequence, 42); assert.equal(v.terminator, true); assert.deepEqual([...v.data], [1, 2, 3]);
+  assert.equal(parseClientVoice(buildVoice(1, new Uint8Array(3), false, 5)), null);          // whisper target
+  assert.equal(parseClientVoice(new Uint8Array([0x00, 1, 2, 3])), null);                     // CELT
+  assert.equal(parseClientVoice(new Uint8Array([0x80, 0x05, 0x1f])), null);                  // truncated
+  assert.equal(parseClientVoice(buildVoice(1, new Uint8Array(1200), false)), null);          // oversized
+  for (let i = 0; i < 20000; i++) {   // random garbage never throws
+    const b = new Uint8Array(1 + Math.floor(Math.random() * 40)).map(() => Math.random() * 256);
+    parseClientVoice(b);
+  }
+});
+
+test('protobuf decode: random garbage only ever throws cleanly', () => {
+  const names = Object.values(MSG_NAME);
+  for (let i = 0; i < 30000; i++) {
+    const b = new Uint8Array(Math.floor(Math.random() * 64)).map(() => Math.random() * 256);
+    const name = names[i % names.length];
+    try { const m = decode(name, b); assert.equal(Object.getPrototypeOf(m), Object.prototype); assert.equal('__proto__' in m && m.__proto__ !== Object.prototype, false); } catch (e) { assert.ok(e instanceof Error); }
+  }
+});
+
+test('filters: html stripping and link/name samples', () => {
+  assert.equal(htmlToText('a<img src="data:x">b<script>x</script>&lt;b&gt;'), 'a [image] bx<b>');
+  assert.ok(findUrl('e x a m p l e . c o m').hit);
+  assert.equal(findUrl('ok. so what now').hit, false);
+  assert.equal(checkName('Raccoon').hit, false);
+});

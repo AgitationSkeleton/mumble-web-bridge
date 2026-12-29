@@ -1,0 +1,177 @@
+# mumble-web-bridge
+
+A self-hosted browser client for [Mumble](https://www.mumble.info/). Visitors open a web page and join your Mumble server with voice and chat, with nothing to install.
+
+```
+browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.0.0.1:8796) ──TLS──> Murmur
+```
+
+- **Voice over one WebSocket.** Opus is encoded and decoded in the browser with WebCodecs and tunnelled through Mumble's `UDPTunnel`. No WebRTC, no UDP ports and no TURN server.
+- **No build step.** The client is plain ES modules and the bridge is one Node.js process. The only dependency is [`ws`](https://github.com/websockets/ws).
+- **Your Murmur stays as it is.** The bridge is an ordinary Mumble client to it: it works with Murmur/mumble-server 1.4 and 1.5 and uses the legacy voice format.
+- **Hardened.** Every browser message is re-encoded from an allowlist before it reaches Murmur, and the client runs under a strict CSP. See [SECURITY.md](SECURITY.md).
+- **Moderation tools**, all optional:
+  - per-user addresses so normal Mumble bans work on web users
+  - join logs and IP/CIDR bans
+  - country IP-range blocking
+  - a text-chat toggle and strict link and slur filters, off by default
+- **Client features:**
+  - channel tree and chat
+  - talk modes: voice activity, push-to-talk and continuous
+  - per-user "mute for me" and volume
+  - spoken events using on-device voices
+  - an optional animated underwater background
+  - a phone layout
+
+Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
+
+## Setup guide
+
+### 1. Requirements
+
+- A Mumble server (Murmur / mumble-server) **1.4 or newer** that you run.
+- **Node.js 20 or newer** on the same machine, or one that can reach Murmur.
+- A way to serve HTTPS: a domain and a reverse proxy (Caddy or nginx), or a Cloudflare Tunnel. Browsers only allow microphones and secure WebSockets on HTTPS pages (localhost is the exception, for testing).
+
+### 2. Install
+
+```sh
+git clone https://github.com/AgitationSkeleton/mumble-web-bridge.git
+cd mumble-web-bridge
+npm ci
+npm test            # optional: runs the unit tests
+```
+
+### 3. Configure the client page
+
+Edit **`public/config.js`**: server name, address, desktop `mumble://` link and optional channel icons. This file is sent to browsers, so never put secrets in it.
+
+### 4. First run (local test)
+
+```sh
+node server/bridge.mjs --port 8796
+```
+
+The first start creates **`data/config.json`** with safe defaults (every filter off). Set `"murmur"` to your server, e.g. `"127.0.0.1:64738"`. Open http://localhost:8796, pick a nickname and connect. The config reloads automatically when you save it.
+
+> If Murmur only listens on a LAN address, point `murmur` at that address, e.g. `"192.168.1.10:64738"`.
+
+### 5. Put it behind HTTPS
+
+The bridge listens on 127.0.0.1 only. Publish it with **one** of the options below, then add your public origin (e.g. `"https://mumble.example.com"`) to `origins` in `data/config.json`.
+
+**Caddy** (gets certificates automatically):
+```
+mumble.example.com {
+    reverse_proxy 127.0.0.1:8796 {
+        header_up X-Real-IP {remote_host}
+    }
+}
+```
+Run the bridge with `--trust-proxy` and set `"clientIpHeader": "x-real-ip"`.
+
+**nginx:**
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name mumble.example.com;
+    # ssl_certificate ... ; ssl_certificate_key ... ;
+    location / {
+        proxy_pass http://127.0.0.1:8796;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 3600s;
+    }
+}
+```
+Run the bridge with `--trust-proxy` and set `"clientIpHeader": "x-real-ip"`.
+
+**Cloudflare Tunnel** (no open ports):
+```sh
+cloudflared tunnel login
+cloudflared tunnel create mumble-web
+cloudflared tunnel route dns mumble-web mumble.example.com
+cloudflared tunnel run --url http://127.0.0.1:8796 mumble-web
+```
+Run the bridge with `--trust-proxy`. The defaults (`cf-connecting-ip`, `cf-ipcountry`) already match Cloudflare.
+
+> Only use `--trust-proxy` when the proxy runs on the same machine. The bridge trusts the header only from 127.0.0.1/::1, and for `x-forwarded-for` it uses the rightmost entry, the one your proxy added.
+
+### 6. Keep it running
+
+With pm2: `cp ecosystem.config.example.cjs ecosystem.config.cjs`, adjust it, then `pm2 start ecosystem.config.cjs && pm2 save`. A systemd unit running `node server/bridge.mjs --trust-proxy` from this folder works just as well. Run it as an unprivileged user that can write only `data/`.
+
+### 7. Recommended: per-user addresses (so Mumble bans work)
+
+Without this, Murmur sees every web user as the bridge's IP. A ban on one would ban them all, and Murmur's autoban counts them together; the bridge then caps itself at 7 new connections per 2 minutes to avoid that.
+
+1. Make Murmur also listen on loopback. In `mumble-server.ini`, set `host=<your existing address> 127.0.0.1`, or leave `host=` empty to listen on all addresses. Restart Murmur.
+2. In `data/config.json` set `"murmur": "127.0.0.1:64738"` and `"perUserAddresses": true`.
+
+Each visitor (an IPv4 address or an IPv6 /64) now connects from a stable address in 127.100.0.0/16. Right-click → Ban, the ban list, User Information and autoban all work per person. To see who an address is:
+
+```sh
+node server/whois.mjs 127.100.0.5      # -> real IP and their joins
+node server/whois.mjs 203.0.113.7      # -> their Murmur-side address
+node server/whois.mjs SomeNick         # -> joins under that nickname
+node server/whois.mjs --blocked 20     # -> recent blocked nicknames/messages
+```
+
+On Linux, binding to 127.100.x.y works out of the box (the whole 127.0.0.0/8 is local). On Windows it works too. On macOS, add the loopback aliases first (`sudo ifconfig lo0 alias 127.100.0.1` and so on) or leave this off.
+
+### 8. Optional: pin Murmur's certificate
+
+If Murmur isn't on the same machine, pin its self-signed certificate:
+```sh
+openssl s_client -connect 127.0.0.1:64738 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+```
+Put the `AB:CD:...` value in `"murmurCertSha256"`.
+
+## Settings reference (`data/config.json`)
+
+The file reloads within about 3 s of saving. Connected browsers get chat-policy changes straight away.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `murmur` | `127.0.0.1:64738` | Murmur address. |
+| `murmurCertSha256` | `""` | Optional certificate pin. |
+| `perUserAddresses` | `false` | See step 7. |
+| `allowTextMessages` | `true` | `false` stops browser users sending chat. They can still read. |
+| `filters.nicknameSlurs` | `false` | Strict slur filter for nicknames. It catches look-alike letters, leetspeak, separators, stretched letters and reversed text. |
+| `filters.nicknameLinks` | `false` | Rejects nicknames that look like web addresses. |
+| `filters.messageLinks` | `false` | Strict link filter for chat. It also catches disguised links like `example dot com`, `e x a m p l e . c o m`, `hxxp` and unicode dots. |
+| `filters.messageSlurs` | `false` | Slur filter for chat. Short terms only match whole words. |
+| `bannedIps` | `[]` | Real IPs or CIDR ranges, IPv4 or IPv6, e.g. `"203.0.113.0/24"`. |
+| `blockedCountries` | `[]` | ISO country codes, e.g. `["XX"]`. Uses IP-range lists downloaded to `data/geo/` from ipdeny.com, plus the proxy's country header if present. |
+| `geoAutoUpdate` | `true` | Refresh the country lists weekly. |
+| `clientIpHeader` / `countryHeader` | `cf-connecting-ip` / `cf-ipcountry` | Proxy headers, trusted only with `--trust-proxy` from loopback. |
+| `origins` | localhost | Pages allowed to open the WebSocket. Add your public URL. |
+| `logJoins` / `logBlocked` | `true` | Write `data/joins.log` and `data/moderation.log` (JSON lines, including IPs). |
+| `maxSessions`, `maxSessionsPerIp` | `100`, `3` | Session caps. IPv6 is counted per /64. |
+| `connectsPerWindow`, `connectsPerIpPerWindow`, `connectWindowSec` | auto, `8`, `120` | Connection rate limits that keep Murmur's autoban from firing. |
+| `textBurst`, `textPerSec`, `voicePacketsPerSec` | `5`, `1`, `120` | Per-session message rate limits. |
+
+The word lists are `server/filters/slurs.txt` and `allow.txt`. The allow list holds ordinary words that contain a listed term, so they aren't blocked. Edit both freely.
+
+Even with every filter off, browser users can only send **plain text**. HTML, images, comments and admin actions from browsers are dropped by the bridge.
+
+## Skinning
+
+`public/style.css` starts with colour variables, and the page uses no external assets. To use your own background, logo or channel icons, put images in `public/` (any folder; `.png`, `.jpg`, `.webp` or `.svg`), reference them from the CSS or `config.js`, and restart the bridge. It serves only the files it finds at startup.
+
+## Privacy
+
+The bridge logs IP addresses and nicknames of joining web users, and the text of blocked messages, in `data/`. Tell your users, restrict access to that folder, and set a retention period that suits your jurisdiction. Speech uses on-device voices only. Local mute and volume never leave the browser.
+
+## Development
+
+- `npm test` runs the unit tests: static-file allowlist, path traversal, voice and protobuf fuzzing, filters and IP ranges.
+- `server/bridge.mjs` is the bridge, `server/filters.mjs` the filters, `server/iprange.mjs` the CIDR sets and `server/static-assets.mjs` the static file server.
+- `public/` holds the client: `proto.js` (protocol), `audio.js` (WebCodecs), `app.js` (UI), `listening.js` (local volume and speech) and `underwater.js` (background).
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

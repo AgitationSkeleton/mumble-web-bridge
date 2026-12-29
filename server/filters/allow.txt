@@ -1,0 +1,26 @@
+# Ordinary words that contain a listed term. Each is blanked out before matching, so
+# "raccoon" or "therapist" pass but nothing joined around them can form a slur.
+raccoon
+cocoon
+tycoon
+coonhound
+spice
+spicy
+spiced
+spicer
+spicule
+despicable
+conspicuous
+auspicious
+suspicion
+suspicious
+perspicacious
+pakistan
+retardant
+retardation
+therapist
+speedo
+torpedo
+pedometer
+snigger
+niggard

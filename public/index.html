@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mumble Web</title>
+<meta name="description" content="Join this Mumble server from your browser.">
+<link rel="icon" type="image/svg+xml" href="icons/mumble.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="window">
+  <nav id="menubar" aria-label="Menu">
+    <div class="menu"><button class="menu-title" aria-haspopup="true">Server</button>
+      <div class="menu-items" role="menu">
+        <button role="menuitem" data-act="connect">Connect…</button>
+        <button role="menuitem" data-act="disconnect" data-needs="online">Disconnect</button>
+        <hr>
+        <a role="menuitem" data-site-href="desktopUrl" href="mumble://mumble.example.com:64738/?version=1.2.0">Open in desktop Mumble</a>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" aria-haspopup="true">Self</button>
+      <div class="menu-items" role="menu">
+        <button role="menuitem" data-act="mute" data-needs="online"><span class="chk" data-chk="mute"></span>Mute Self</button>
+        <button role="menuitem" data-act="deaf" data-needs="online"><span class="chk" data-chk="deaf"></span>Deafen Self</button>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" aria-haspopup="true">Configure</button>
+      <div class="menu-items" role="menu">
+        <button role="menuitem" data-act="settings">Settings…</button>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" aria-haspopup="true">Help</button>
+      <div class="menu-items" role="menu">
+        <button role="menuitem" data-act="about">About this web client</button>
+        <a role="menuitem" href="https://www.mumble.info/downloads/" target="_blank" rel="noopener noreferrer">Get desktop Mumble</a>
+        <a role="menuitem" data-site-href="homeUrl" data-site="homeLabel" href="https://example.com/" target="_blank" rel="noopener noreferrer">Website</a>
+      </div>
+    </div>
+  </nav>
+
+  <div id="toolbar">
+    <button id="tb-mute" class="tb" data-act="mute" data-needs="online" title="Mute / unmute your microphone">Mute</button>
+    <button id="tb-deaf" class="tb" data-act="deaf" data-needs="online" title="Deafen / undeafen">Deafen</button>
+    <button id="tb-ptt" class="tb" data-needs="online" title="Hold to talk (or hold Space)" hidden>Hold to talk</button>
+    <span id="tb-meter" title="Microphone level"><span id="tb-meter-bar"></span><span id="tb-meter-thr"></span></span>
+    <button id="tb-join" class="tb" data-act="join" data-needs="online" title="Join the selected channel" disabled>Join channel</button>
+    <button id="tb-listen" class="tb" data-act="listen" title="Local volume and mute for the selected user (right-click a user, or Shift+F10)" hidden>Listening…</button>
+    <button class="tb" data-act="settings" title="Settings">Settings</button>
+    <span id="tb-logo" role="img" aria-label="Mumble"></span>
+  </div>
+
+  <main id="panes">
+    <section id="left" aria-label="Chat">
+      <div id="log" class="panel" aria-live="polite"></div>
+      <form id="chatform" autocomplete="off">
+        <input id="chat" maxlength="5000" placeholder="Not connected" disabled aria-label="Chat message">
+      </form>
+    </section>
+    <section id="right" aria-label="Channels and users">
+      <div id="tree" class="panel" role="tree" tabindex="0" aria-label="Channels and users. Right-click a user or press Shift+F10 for local volume."></div>
+    </section>
+  </main>
+</div>
+
+<div id="dlg-connect" class="dialog-wrap">
+  <form class="dialog" id="connectform">
+    <h2>Connect to <span data-site="serverName">this server</span></h2>
+    <label>Nickname
+      <input id="nick" maxlength="64" required autocomplete="nickname" spellcheck="false">
+    </label>
+    <p class="hint">Letters, numbers and <code>- = _ [ ] { } ( ) @ | .</code> only, no spaces.</p>
+    <p id="connect-msg" class="msg" role="alert"></p>
+    <p id="voice-warn" class="msg warn" hidden></p>
+    <div class="btns">
+      <button type="submit" id="btn-connect">Connect</button>
+    </div>
+    <p class="hint small">Prefer the app? <a data-site-href="desktopUrl" href="mumble://mumble.example.com:64738/?version=1.2.0">Open in desktop Mumble</a> · server <code data-site="serverAddress">mumble.example.com:64738</code></p>
+  </form>
+</div>
+
+<div id="dlg-settings" class="dialog-wrap" hidden>
+  <div class="dialog">
+    <h2>Settings</h2>
+    <fieldset>
+      <legend>Transmit</legend>
+      <label class="row"><input type="radio" name="mode" value="vad" checked> Voice activity</label>
+      <label class="row"><input type="radio" name="mode" value="ptt"> Push to talk (hold the button or Space)</label>
+      <label class="row"><input type="radio" name="mode" value="cont"> Continuous</label>
+      <label>Voice activity threshold
+        <input type="range" id="thr" min="-70" max="-10" step="1" value="-45">
+      </label>
+      <div id="set-meter"><span id="set-meter-bar"></span><span id="set-meter-thr"></span></div>
+    </fieldset>
+    <fieldset>
+      <legend>Output</legend>
+      <label>Volume <input type="range" id="vol" min="0" max="200" step="5" value="100"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Speech</legend>
+      <label class="row"><input type="checkbox" id="sp-on"> Speak events</label>
+      <label class="row"><input type="checkbox" id="sp-chat"> Chat messages</label>
+      <label class="row"><input type="checkbox" id="sp-events"> Joins, leaves and channel moves</label>
+      <label class="row"><input type="checkbox" id="sp-private"> Also speak private messages (people nearby could hear them)</label>
+      <label>Voice <select id="sp-voice"></select></label>
+      <label>Speech volume <input type="range" id="sp-vol" min="0" max="100" step="5" value="80"></label>
+      <div class="btns left"><button type="button" id="sp-test">Test voice</button><button type="button" id="sp-stop">Stop</button></div>
+      <p class="hint" id="sp-engine"></p>
+      <p class="hint">Only voices installed on your device are used; nothing is sent to a speech service.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Appearance</legend>
+      <label class="row"><input type="checkbox" id="animated-water" checked aria-describedby="water-state"> Animated underwater background</label>
+      <label class="row"><input id="water-force" type="checkbox"> Keep moving even at low FPS or with reduced motion</label>
+      <div class="hint" id="water-state"></div>
+    </fieldset>
+    <div class="btns"><button type="button" data-act="close-settings">Close</button></div>
+  </div>
+</div>
+
+<div id="popover" class="popover" role="dialog" aria-labelledby="pop-name" hidden>
+  <div class="pop-head"><strong id="pop-name"></strong><span class="pop-tag">Local</span><button type="button" id="pop-close" aria-label="Close">×</button></div>
+  <label class="row"><input type="checkbox" id="pop-mute"> Mute for me</label>
+  <label class="pop-vol">Volume <output id="pop-vol-val">100%</output>
+    <input type="range" id="pop-vol" min="0" max="200" step="5" value="100"></label>
+  <p id="pop-warn" class="pop-warn" hidden>Above 100% can distort.</p>
+  <button type="button" id="pop-reset">Reset to 100%</button>
+  <p class="pop-note">Only changes what you hear. Nobody else is affected.</p>
+</div>
+
+<div id="dlg-about" class="dialog-wrap" hidden>
+  <div class="dialog">
+    <h2>About</h2>
+    <p>A small browser client for the <span data-site="serverName">this server</span> Mumble server. Voice and chat go over one secure WebSocket to a bridge next to the server, so there's nothing to install.</p>
+    <p>Voice needs a browser with WebCodecs audio: current Chrome, Edge, Opera or Firefox. Other browsers can still chat.</p>
+    <p>Open source: <a href="https://github.com/AgitationSkeleton/mumble-web-bridge" target="_blank" rel="noopener noreferrer">mumble-web-bridge</a> (GPL-3.0). Mumble logo from the public-domain Mumble theme.</p>
+    <div class="btns"><button type="button" data-act="close-about">Close</button></div>
+  </div>
+</div>
+</body>
+</html>
