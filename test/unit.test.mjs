@@ -66,6 +66,8 @@ test('speech: local voices only, bounded plain text, event gating', () => {
   for (const c of [{ private: true }, { muted: true }, { self: true }, { generation: 0 }, { kind: 'debug' }]) assert.equal(maySpeak({ ...e, ...c }, s), false);
   for (const c of [{ enabled: false }, { synced: false }, { deaf: true }, { transmitting: true }, { chatAllowed: false }]) assert.equal(maySpeak(e, { ...s, ...c }), false);
   assert.ok(maySpeak({ ...e, private: true }, { ...s, privateOptIn: true }));
+  assert.ok(maySpeak({ ...e, self: true }, { ...s, selfOptIn: true }));
+  assert.equal(maySpeak({ ...e, self: true }, { ...s, selfOptIn: false }), false);
 });
 
 test('ip ranges: v4/v6 CIDR, merge, /64 grouping', () => {

@@ -5,8 +5,8 @@
   "allowTextMessages": true,
   "filters": {
     "nicknameSlurs": false,
-    "nicknameLinks": false,
-    "messageLinks": false,
+    "nicknameLinks": true,
+    "messageLinks": true,
     "messageSlurs": false
   },
   "logJoins": true,
@@ -16,7 +16,11 @@
   "geoAutoUpdate": true,
   "clientIpHeader": "cf-connecting-ip",
   "countryHeader": "cf-ipcountry",
-  "origins": ["https://mumble.example.com", "http://127.0.0.1:8796", "http://localhost:8796"],
+  "origins": [
+    "https://mumble.example.com",
+    "http://127.0.0.1:8796",
+    "http://localhost:8796"
+  ],
   "maxSessions": 100,
   "maxSessionsPerIp": 3,
   "connectWindowSec": 120,

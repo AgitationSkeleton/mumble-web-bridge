@@ -167,7 +167,10 @@ function onControl(m, nick) {
     err(m.reason || 'That was blocked.');
   } else if (m.t === 'sent') {
     const line = pendingEcho.shift();
-    if (line) addLine(line);
+    if (line) {
+      addLine(line);
+      speak('chat', `You said ${line.lastChild?.textContent || ''}`, { self: true });
+    }
   } else if (m.t === 'closed') {
     if (!synced && !lastReject) lastReject = m.reason === 'refused'
       ? 'The server refused the connection. You may be banned, or connecting too often; try again later.'
@@ -480,31 +483,61 @@ tree.addEventListener('dblclick', (e) => {
   if (row) joinChannel(Number(row.dataset.c));
 });
 
-// ---------- local listening popover (per-user volume / mute, local only) ----------
+// ---------- right-click panel: per-user local volume/mute, self controls, channel join ----------
+// Per-user settings are local only and never sent to the server.
 const pop = $('#popover');
-let popTarget = null, popGen = 0;
-function openPopover(session, x, y) {
-  const u = users.get(session);
-  if (!u || session === me || !synced) return;
-  popTarget = session; popGen = generation;
-  const lp = prefOf(session);
-  $('#pop-name').textContent = u.name;
-  $('#pop-mute').checked = lp.muted;
-  $('#pop-vol').value = lp.percent;
-  updatePopLabels();
+let popTarget = null, popKind = null, popGen = 0, popOpenedAt = 0;
+function placePopover(x, y) {
   pop.hidden = false;
   const r = pop.getBoundingClientRect();
   pop.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   pop.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
-  $('#pop-mute').focus();
+  popOpenedAt = performance.now();
+}
+function showPopSection(kind) {
+  $('#pop-local').hidden = kind !== 'user';
+  $('#pop-selfbox').hidden = kind !== 'self';
+  $('#pop-chanbox').hidden = kind !== 'chan';
+  $('#pop-tag').textContent = kind === 'user' ? 'Only for you' : kind === 'self' ? 'You' : 'Channel';
+}
+function openPopover(session, x, y) {
+  const u = users.get(session);
+  if (!u || !synced) return;
+  popGen = generation; popTarget = session; popKind = session === me ? 'self' : 'user';
+  $('#pop-name').textContent = u.name;
+  showPopSection(popKind);
+  if (popKind === 'user') {
+    const lp = prefOf(session);
+    $('#pop-mute').checked = lp.muted;
+    $('#pop-vol').value = lp.percent;
+    updatePopLabels();
+  } else updateSelfButtons();
+  placePopover(x, y);
+  (popKind === 'user' ? $('#pop-mute') : $('#pop-selfmute')).focus();
+}
+function openChannelPopover(id, x, y) {
+  const c = channels.get(id);
+  if (!c || !synced) return;
+  popGen = generation; popTarget = id; popKind = 'chan';
+  $('#pop-name').textContent = c.name || 'Root';
+  showPopSection('chan');
+  const here = users.get(me)?.channel === id;
+  $('#pop-join').disabled = here;
+  $('#pop-join').textContent = here ? 'You are here' : 'Join channel';
+  placePopover(x, y);
+  $('#pop-join').focus();
+}
+function updateSelfButtons() {
+  $('#pop-selfmute').textContent = selfMute ? 'Unmute myself' : 'Mute myself';
+  $('#pop-selfdeaf').textContent = selfDeaf ? 'Undeafen myself' : 'Deafen myself';
 }
 function closePopover(restore) {
   if (pop.hidden) return;
   pop.hidden = true;
-  const s = popTarget; popTarget = null;
-  if (restore && s !== null) document.querySelector(`.node.user[data-s="${s}"]`)?.focus();
+  const s = popTarget, k = popKind; popTarget = null; popKind = null;
+  if (restore && s !== null) document.querySelector(k === 'chan' ? `.node.chan[data-c="${s}"]` : `.node.user[data-s="${s}"]`)?.focus();
 }
-function popValid() { return popTarget !== null && popGen === generation && users.has(popTarget); }
+function popValid() { return popKind === 'user' && popTarget !== null && popGen === generation && users.has(popTarget); }
 function updatePopLabels() {
   const v = Number($('#pop-vol').value);
   $('#pop-vol-val').textContent = v + '%';
@@ -522,21 +555,31 @@ function applyPref(change) {
 $('#pop-mute').addEventListener('change', () => applyPref({ muted: $('#pop-mute').checked }));
 $('#pop-vol').addEventListener('input', () => applyPref({ percent: Number($('#pop-vol').value) }));
 $('#pop-reset').addEventListener('click', () => { $('#pop-vol').value = 100; applyPref({ percent: 100 }); });
+$('#pop-selfmute').addEventListener('click', () => { toggleMute(); updateSelfButtons(); });
+$('#pop-selfdeaf').addEventListener('click', () => { toggleDeaf(); updateSelfButtons(); });
+$('#pop-join').addEventListener('click', () => { if (popKind === 'chan' && popGen === generation) joinChannel(popTarget); closePopover(); });
 $('#pop-close').addEventListener('click', () => closePopover(true));
 pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePopover(true); } });
 pop.addEventListener('click', (e) => e.stopPropagation());
-document.addEventListener('click', () => closePopover());
+pop.addEventListener('contextmenu', (e) => e.preventDefault());
+// close on a normal left click elsewhere; ignore the click some browsers send right after a right-click
+document.addEventListener('click', (e) => { if (e.button === 0 && performance.now() - popOpenedAt > 300) closePopover(); });
 tree.addEventListener('contextmenu', (e) => {
-  const row = e.target.closest('.node.user');
-  if (!row || Number(row.dataset.s) === me) return;   // browser menu elsewhere
+  const row = e.target.closest('.node');
+  if (!row || !synced) return;   // empty space keeps the browser menu
   e.preventDefault();
-  openPopover(Number(row.dataset.s), e.clientX + 4, e.clientY + 4);
+  for (const r of tree.querySelectorAll('.sel')) r.classList.remove('sel');
+  row.classList.add('sel');
+  if (row.dataset.s !== undefined) { selected = { kind: 'user', id: Number(row.dataset.s) }; openPopover(selected.id, e.clientX + 4, e.clientY + 4); }
+  else { selected = { kind: 'chan', id: Number(row.dataset.c) }; openChannelPopover(selected.id, e.clientX + 4, e.clientY + 4); }
+  updateUi();
 });
 function openForSelected() {
-  if (selected?.kind !== 'user' || selected.id === me) return false;
-  const row = document.querySelector(`.node.user[data-s="${selected.id}"]`);
+  if (!selected) return false;
+  const row = document.querySelector(selected.kind === 'user' ? `.node.user[data-s="${selected.id}"]` : `.node.chan[data-c="${selected.id}"]`);
   const r = row ? row.getBoundingClientRect() : { left: 40, bottom: 80 };
-  openPopover(selected.id, r.left + 24, r.bottom + 2);
+  if (selected.kind === 'user') openPopover(selected.id, r.left + 24, r.bottom + 2);
+  else openChannelPopover(selected.id, r.left + 24, r.bottom + 2);
   return true;
 }
 tree.addEventListener('keydown', (e) => {
@@ -575,7 +618,8 @@ function updateUi() {
   const u = users.get(me);
   const chan = u ? channels.get(u.channel) : null;
   $('#tb-join').disabled = !(ok && selected?.kind === 'chan' && (!u || u.channel !== selected.id));
-  $('#tb-listen').hidden = !(ok && selected?.kind === 'user' && selected.id !== me && users.has(selected.id));
+  $('#tb-listen').hidden = !(ok && selected?.kind === 'user' && users.has(selected.id));
+  if (!pop.hidden && popKind === 'self') updateSelfButtons();
   const chat = $('#chat');
   chat.disabled = !ok || !policy.text;
   chat.placeholder = !ok ? 'Not connected'
@@ -665,7 +709,7 @@ $('#vol').value = settings.vol;
 $('#vol').addEventListener('input', () => { settings.vol = Number($('#vol').value); store.set('vol', settings.vol); vout?.setVolume(settings.vol / 100); });
 
 // speech settings
-for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
+for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
   $(id).checked = !!speaker.prefs[key];
   $(id).addEventListener('change', () => speaker.setPref(key, $(id).checked));
 }

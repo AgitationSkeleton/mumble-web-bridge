@@ -228,7 +228,7 @@ body.ocean:has(#water) { background-image: none; background-color: #042649; }
 .popover label.row { display: flex; gap: 6px; align-items: center; }
 .popover .pop-vol output { float: right; }
 .popover input[type=range] { width: 100%; }
-.popover #pop-reset {
+.popover .pop-btn {
   margin-top: 4px; background: linear-gradient(var(--btn-top), var(--btn-bot)); border: 1px solid var(--btn-top);
   border-radius: 3px; padding: 2px 8px; color: var(--text); cursor: pointer;
 }
@@ -241,3 +241,7 @@ body.ocean:has(#water) { background-image: none; background-color: #042649; }
   #panes .panel, .popover { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+#pop-selfbox, #pop-chanbox { display: flex; flex-wrap: wrap; gap: 6px; }
+#pop-selfbox[hidden], #pop-chanbox[hidden], #pop-local[hidden] { display: none; }
+.popover .pop-btn:disabled { opacity: .55; cursor: default; }

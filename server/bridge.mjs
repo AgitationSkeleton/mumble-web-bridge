@@ -17,7 +17,8 @@
 // individually with its normal tools. `node server/whois.mjs` maps them back.
 //
 // Settings live in <data>/config.json (see config.example.json) and reload
-// automatically when the file changes. All content filters are off by default.
+// automatically when the file changes. Strict link blocking is on by default; the
+// slur filters are optional and off.
 
 import http from 'node:http';
 import tls from 'node:tls';
@@ -67,7 +68,7 @@ const DEFAULTS = {
   murmurCertSha256: '',           // optional pin, e.g. "AB:CD:..." (see README)
   perUserAddresses: false,
   allowTextMessages: true,
-  filters: { nicknameSlurs: false, nicknameLinks: false, messageLinks: false, messageSlurs: false },
+  filters: { nicknameSlurs: false, nicknameLinks: true, messageLinks: true, messageSlurs: false },   // strict link blocking on by default
   logJoins: true,
   logBlocked: true,
   bannedIps: [],                  // real IPs / CIDR ranges, IPv4 and IPv6

@@ -14,12 +14,12 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
   - per-user addresses so normal Mumble bans work on web users
   - join logs and IP/CIDR bans
   - country IP-range blocking
-  - a text-chat toggle and strict link and slur filters, off by default
+  - a text-chat toggle, strict link blocking (on by default) and slur filters (off by default)
 - **Client features:**
   - channel tree and chat
   - talk modes: voice activity, push-to-talk and continuous
   - per-user "mute for me" and volume
-  - spoken events using on-device voices
+  - spoken events and your own sent messages, using on-device voices
   - an optional animated underwater background
   - a phone layout
 
@@ -52,7 +52,7 @@ Edit **`public/config.js`**: server name, address, desktop `mumble://` link and 
 node server/bridge.mjs --port 8796
 ```
 
-The first start creates **`data/config.json`** with safe defaults (every filter off). Set `"murmur"` to your server, e.g. `"127.0.0.1:64738"`. Open http://localhost:8796, pick a nickname and connect. The config reloads automatically when you save it.
+The first start creates **`data/config.json`** with safe defaults: strict link blocking on, slur filters off. Set `"murmur"` to your server, e.g. `"127.0.0.1:64738"`. Open http://localhost:8796, pick a nickname and connect. The config reloads automatically when you save it.
 
 > If Murmur only listens on a LAN address, point `murmur` at that address, e.g. `"192.168.1.10:64738"`.
 
@@ -141,8 +141,8 @@ The file reloads within about 3 s of saving. Connected browsers get chat-policy 
 | `perUserAddresses` | `false` | See step 7. |
 | `allowTextMessages` | `true` | `false` stops browser users sending chat. They can still read. |
 | `filters.nicknameSlurs` | `false` | Strict slur filter for nicknames. It catches look-alike letters, leetspeak, separators, stretched letters and reversed text. |
-| `filters.nicknameLinks` | `false` | Rejects nicknames that look like web addresses. |
-| `filters.messageLinks` | `false` | Strict link filter for chat. It also catches disguised links like `example dot com`, `e x a m p l e . c o m`, `hxxp` and unicode dots. |
+| `filters.nicknameLinks` | `true` | Rejects nicknames that look like web addresses. |
+| `filters.messageLinks` | `true` | Strict link filter for chat. It also catches disguised links like `example dot com`, `e x a m p l e . c o m`, `hxxp` and unicode dots. |
 | `filters.messageSlurs` | `false` | Slur filter for chat. Short terms only match whole words. |
 | `bannedIps` | `[]` | Real IPs or CIDR ranges, IPv4 or IPv6, e.g. `"203.0.113.0/24"`. |
 | `blockedCountries` | `[]` | ISO country codes, e.g. `["XX"]`. Uses IP-range lists downloaded to `data/geo/` from ipdeny.com, plus the proxy's country header if present. |

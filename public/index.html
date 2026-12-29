@@ -101,6 +101,7 @@
       <legend>Speech</legend>
       <label class="row"><input type="checkbox" id="sp-on"> Speak events</label>
       <label class="row"><input type="checkbox" id="sp-chat"> Chat messages</label>
+      <label class="row"><input type="checkbox" id="sp-self"> Read my own sent messages aloud</label>
       <label class="row"><input type="checkbox" id="sp-events"> Joins, leaves and channel moves</label>
       <label class="row"><input type="checkbox" id="sp-private"> Also speak private messages (people nearby could hear them)</label>
       <label>Voice <select id="sp-voice"></select></label>
@@ -120,13 +121,22 @@
 </div>
 
 <div id="popover" class="popover" role="dialog" aria-labelledby="pop-name" hidden>
-  <div class="pop-head"><strong id="pop-name"></strong><span class="pop-tag">Local</span><button type="button" id="pop-close" aria-label="Close">×</button></div>
-  <label class="row"><input type="checkbox" id="pop-mute"> Mute for me</label>
-  <label class="pop-vol">Volume <output id="pop-vol-val">100%</output>
-    <input type="range" id="pop-vol" min="0" max="200" step="5" value="100"></label>
-  <p id="pop-warn" class="pop-warn" hidden>Above 100% can distort.</p>
-  <button type="button" id="pop-reset">Reset to 100%</button>
-  <p class="pop-note">Only changes what you hear. Nobody else is affected.</p>
+  <div class="pop-head"><strong id="pop-name"></strong><span class="pop-tag" id="pop-tag">Only for you</span><button type="button" id="pop-close" aria-label="Close">×</button></div>
+  <div id="pop-local">
+    <label class="row"><input type="checkbox" id="pop-mute"> Mute for me</label>
+    <label class="pop-vol">Volume <output id="pop-vol-val">100%</output>
+      <input type="range" id="pop-vol" min="0" max="200" step="5" value="100"></label>
+    <p id="pop-warn" class="pop-warn" hidden>Above 100% can distort.</p>
+    <button type="button" id="pop-reset" class="pop-btn">Reset to 100%</button>
+    <p class="pop-note">Only changes what you hear. Nobody else is affected.</p>
+  </div>
+  <div id="pop-selfbox" hidden>
+    <button type="button" id="pop-selfmute" class="pop-btn">Mute myself</button>
+    <button type="button" id="pop-selfdeaf" class="pop-btn">Deafen myself</button>
+  </div>
+  <div id="pop-chanbox" hidden>
+    <button type="button" id="pop-join" class="pop-btn">Join channel</button>
+  </div>
 </div>
 
 <div id="dlg-about" class="dialog-wrap" hidden>

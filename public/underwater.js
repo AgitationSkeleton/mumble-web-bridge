@@ -7,7 +7,8 @@ export function underwater(store) {
   let canvas, draw, renderer, frame, slow = false, useCPU = false;
   let economy = navigator.hardwareConcurrency<=2 || navigator.deviceMemory<=2;
   const capable = !economy;
-  let preference = store.get('keepWaterMoving', null);
+  // keep animating at low frame rates by default; still defaults off for reduced-motion users
+  let preference = store.get('keepWaterMoving', null) ?? !motion.matches;
   const speed = document.querySelector('#water-speed');
   const force = document.querySelector('#water-force');
   let last, start, count, bad, time = 0;

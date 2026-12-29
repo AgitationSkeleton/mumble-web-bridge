@@ -30,7 +30,7 @@ export function speechText(text, isName = false) {
 export function maySpeak(event, state) {
   if (!state.enabled || !state.synced || state.deaf || state.transmitting ||
       event.generation !== state.generation || !Number.isSafeInteger(state.generation)) return false;
-  if (event.kind === 'chat') return !!(state.chat && state.chatAllowed && !event.self &&
+  if (event.kind === 'chat') return !!(state.chat && state.chatAllowed && (!event.self || state.selfOptIn === true) &&
     !event.muted && (!event.private || state.privateOptIn === true));
   return !!state.status && ['connected', 'joined', 'moved', 'left', 'kicked', 'banned', 'disconnected'].includes(event.kind);
 }
@@ -44,7 +44,7 @@ export class Speaker {
     this.getState = getState;
     this.prefs = {
       enabled: store.get('speech', true), chat: store.get('speechChat', true), status: store.get('speechEvents', true),
-      privateOptIn: store.get('speechPrivate', false), voice: store.get('speechVoice', ''), volume: store.get('speechVolume', 80),
+      privateOptIn: store.get('speechPrivate', false), selfOptIn: store.get('speechSelf', true), voice: store.get('speechVoice', ''), volume: store.get('speechVolume', 80),
     };
     this.queue = [];
     this.busy = false;
@@ -59,7 +59,7 @@ export class Speaker {
   }
   setPref(k, v) {
     this.prefs[k] = v;
-    this.store.set({ enabled: 'speech', chat: 'speechChat', status: 'speechEvents', privateOptIn: 'speechPrivate', voice: 'speechVoice', volume: 'speechVolume' }[k], v);
+    this.store.set({ enabled: 'speech', chat: 'speechChat', status: 'speechEvents', privateOptIn: 'speechPrivate', selfOptIn: 'speechSelf', voice: 'speechVoice', volume: 'speechVolume' }[k], v);
     if (k === 'enabled' && !v) this.cancel();
   }
   localVoices() { return this.voices.filter((v) => v.localService === true); }
@@ -69,7 +69,7 @@ export class Speaker {
     const v = this.voice();
     return v ? `On-device voice: ${v.name}` : 'No on-device voice found, so events are shown but not spoken.';
   }
-  state() { return { ...this.getState(), enabled: this.prefs.enabled, chat: this.prefs.chat, status: this.prefs.status, privateOptIn: this.prefs.privateOptIn }; }
+  state() { return { ...this.getState(), enabled: this.prefs.enabled, chat: this.prefs.chat, status: this.prefs.status, privateOptIn: this.prefs.privateOptIn, selfOptIn: this.prefs.selfOptIn }; }
 
   // event: {kind, generation, text, self?, muted?, private?}
   say(event) {
