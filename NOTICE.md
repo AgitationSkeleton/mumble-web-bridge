@@ -19,3 +19,8 @@ The unmodified animated GIFs are from [REDchanit](https://github.com/AgitationSk
 
 - [Silk 1.3](https://www.famfamfam.com/lab/icons/silk/) by Mark James, [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). Unmodified icons from [legacy-icons/famfamfam-silk](https://github.com/legacy-icons/famfamfam-silk/tree/d6056f5c28e46c28403888ab7c013aced3928ec8). See [original notice](public/icons/silk/LICENSE.txt).
 - [VoxTalk](https://github.com/AgitationSkeleton/voxtalk) source is MIT licensed. Optional locally installed assets include AT&T FlexTalk and the BSD-licensed v86 emulator. The installer preserves the upstream notices. These assets are outside the generic repository's license.
+
+
+## Optional Software Automatic Mouth
+
+The build adapter targets [Sebastian Macke's C adaptation of SAM](https://github.com/s-macke/SAM). Upstream provides no specific open-source license for the synthesizer. The external C sources and compiled engine are excluded from this repository.

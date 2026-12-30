@@ -18,7 +18,7 @@ A web visitor controls a full WebSocket client and can send anything. The bridge
 | **Abuse and DoS** | Per-session rate limits on chat, voice, state changes and pings. IPv6 limits and bans group by /64. A global cap on new per-user addresses. HTTP header and request timeouts, a 256 KB frame limit, and slow readers are disconnected. One session's error never takes down the others. |
 | **Client IPs** | Proxy headers are trusted only with `--trust-proxy` and only from loopback. The rightmost `X-Forwarded-For` entry is used, so a client-supplied IP is never trusted. |
 | **Murmur TLS** | Murmur's certificate is usually self-signed. Run Murmur on the same machine, or pin it with `murmurCertSha256`. |
-| **Speech** | Local device voices or optional local VoxTalk synthesis. Only the dedicated VOX worker receives Wasm permission and can use a blob worker for v86 scheduling. Text is stripped of markup and control characters and length-capped, so no SSML gets through. |
+| **Speech** | Local device voices or optional local SAM and VoxTalk synthesis. Only the dedicated synthesis workers receive Wasm permission. Only VOX can use a blob worker for v86 scheduling. Text is stripped of markup and control characters and length-capped, so no SSML gets through. |
 
 ## Operator checklist
 

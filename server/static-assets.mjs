@@ -57,6 +57,9 @@ export async function serveAssets(req, res) {
     if (!route.startsWith('/') || !base || !assets.has(name)) return finish(404);
     const file = await realpath(path.join(base, name));
     if (path.relative(base, file) !== path.normalize(name)) return finish(404);
+    if (name === 'sam-worker.js') {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+    }
     if (name === 'vox-worker.js') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'");
     }

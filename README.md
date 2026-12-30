@@ -82,7 +82,7 @@ Select a preview to see the full-size screenshot. All 19 previews show the gener
 These are unofficial themes. Fonts are served locally. See [third-party notices](NOTICE.md) for sources and licenses.
 
 
-## Silk icons and local VOX speech
+## Silk icons and local speech
 
 **Settings → Appearance → Silk channel and user icons** is on by default. Channels use a transmitter. Speaking and muted states take precedence over account icons. The account marker is informational only. SuperUser (ID 0) is identified automatically. To label additional admins, set `adminUserIds` in `public/config.js` to their numeric registered Mumble IDs. The normal roster does not provide admin group membership. This list is visible to browsers and grants no permissions.
 
@@ -92,7 +92,13 @@ These are unofficial themes. Fonts are served locally. See [third-party notices]
 
 [Silk by Mark James](https://www.famfamfam.com/lab/icons/silk/) is licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The icons come from [legacy-icons/famfamfam-silk](https://github.com/legacy-icons/famfamfam-silk).
 
-**Settings → Speech → Voice** defaults to a local device voice. When enabled by the operator, **VOX (VoxTalk)** synthesizes English speech locally in a worker. Its first use downloads about 6 MB from this site and the emulator allocates 128 MiB of guest memory. The worker exits after a minute of inactivity. Text stays in the browser. Chat cannot trigger VoxTalk sound commands.
+**Settings → Speech → Voice** defaults to a local device voice.
+
+**SAM (Software Automatic Mouth)** is the 1982 English synthesizer, distinct from Microsoft Sam. It runs locally at 22,050 Hz using [s-macke/SAM](https://github.com/s-macke/SAM/tree/a7b36efac730957b59471a42a45fd779f94d77dd) compiled to WebAssembly. The module loads only on first use. The voice picker also lists local browser voices, with duplicate David and Zira registrations combined by language.
+
+The public checkout omits the compiled engine. Review [upstream's licensing note](https://github.com/s-macke/SAM#license) before hosting the module. With a local checkout of the linked revision, Python 3.10+ and Zig 0.13.0 on PATH, run `python build-sam.py /path/to/SAM`, set `sam: true` in public/config.js and restart the bridge. The generated public/sam.wasm is ignored by Git.
+
+When enabled by the operator, **VOX (VoxTalk)** synthesizes English speech locally in a worker. Its first use downloads about 6 MB from this site and the emulator allocates 128 MiB of guest memory. The worker exits after a minute of inactivity. Text stays in the browser. Chat cannot trigger VoxTalk sound commands.
 
 
 

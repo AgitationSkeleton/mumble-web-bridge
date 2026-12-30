@@ -92,7 +92,7 @@ function savePref(session, lp) {
   store.set('userPrefs', savedPrefs);
 }
 let generation = 0;               // bumps on every connection so stale speech never plays
-const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true);
+const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true, SITE.sam === true);
 const speak = (kind, text, extra = {}) => speaker.say({ kind, text, generation, ...extra });
 
 // ---------- state ----------
@@ -754,7 +754,7 @@ $('#connectform').addEventListener('submit', (e) => {
   if (!NAME_RE.test(nick)) { setStatus('That nickname has characters the server won’t accept. No spaces.'); return; }
   store.set('nick', nick);
   // create/resume the AudioContext inside the click so autoplay rules allow it
-  if (!ctx && (support.decode || support.encode || speaker.vox)) {
+  if (!ctx && (support.decode || support.encode || speaker.vox || speaker.sam)) {
     try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); }
     catch { try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { ctx = null; } }
   }
@@ -819,6 +819,7 @@ function fillVoices() {
   sel.textContent = '';
   const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Device default';
   sel.append(auto);
+  if (speaker.sam) sel.add(new Option('SAM (Software Automatic Mouth)', 'builtin:sam'));
   if (speaker.vox) sel.add(new Option('VOX (VoxTalk)', 'builtin:vox'));
   for (const v of speaker.localVoices()) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.append(o); }
   sel.value = speaker.prefs.voice && [...sel.options].some((o) => o.value === speaker.prefs.voice) ? speaker.prefs.voice : '';

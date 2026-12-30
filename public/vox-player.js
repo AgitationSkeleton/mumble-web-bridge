@@ -1,6 +1,10 @@
-// Local VOX synthesis is opt-in. No network speech API or microphone routing.
-export class VoxPlayer {
-  constructor() { this.job = 0; }
+// Worker synthesis is opt-in. No network speech API or microphone routing.
+export class SpeechPlayer {
+  constructor(workerPath, rate) {
+    this.job = 0;
+    this.url = new URL(workerPath, import.meta.url);
+    this.rate = rate;
+  }
   release() {
     clearTimeout(this.idle);
     this.worker?.terminate();
@@ -32,17 +36,17 @@ export class VoxPlayer {
     try {
       if (!ctx) throw Error('Audio unavailable');
       ctx.resume().catch(done);
-      this.worker ??= new Worker(new URL('./vox-worker.js?use-scheduling-api', import.meta.url), {type:'module'});
+      this.worker ??= new Worker(this.url, {type:'module'});
       this.rendering = true;
-      this.timeout = setTimeout(() => done(Error('VOX timed out')), 30000);
-      this.worker.onerror = () => done(Error('VOX unavailable'));
+      this.timeout = setTimeout(() => done(Error('Synthesis timed out')), 30000);
+      this.worker.onerror = () => done(Error('Worker unavailable'));
       this.worker.onmessage = ({data}) => {
         if (id !== this.job || data.id !== id) return;
         this.rendering = false;
         if (data.error) return done(Error(data.error));
         if (data.empty || !allowed()) return done();
         try {
-          const buffer = ctx.createBuffer(1, data.samples.length, 11025);
+          const buffer = ctx.createBuffer(1, data.samples.length, this.rate);
           buffer.copyToChannel(data.samples, 0);
           const out = ctx.createGain();
           out.gain.value = Math.min(1, Math.max(0, volume / 100));

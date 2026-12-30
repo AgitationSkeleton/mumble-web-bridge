@@ -1,5 +1,6 @@
 // Site settings for your deployment. This file is served to browsers: no secrets.
 export const SITE = {
+  sam: false, // Software Automatic Mouth (local WebAssembly)
   vox: false, // Install the optional runtime first. See README.
   adminUserIds: [], // Additional registered IDs to label as admins. Display only.
   title: 'Mumble Web',

@@ -6,7 +6,7 @@ import { readFile, mkdtemp, writeFile, symlink, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { scanAssets, serveAssets } from '../server/static-assets.mjs';
-import { localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
+import { Speaker, localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
 import { RangeSet, subjectKey, parseCidr } from '../server/iprange.mjs';
 import { parseClientVoice, buildVoice, decode, MSG_NAME } from '../public/proto.js';
 import { findUrl, checkName, htmlToText } from '../server/filters.mjs';
@@ -152,4 +152,23 @@ test('moderation defaults load and local overrides reload without committing ter
   assert.ok(filter.checkSlurText('a notebook').hit);
   await rm(local);
   assert.equal(filter.loadLists().slurs, defaults);
+});
+
+test('local voice picker keeps one David and Zira per language and retains the saved URI', () => {
+  const speaker = new Speaker({get: (_, fallback) => fallback}, () => ({}));
+  const voice = (name, voiceURI) => ({name, voiceURI, lang:'en-US', localService:true});
+  speaker.voices = [voice('Microsoft David Desktop - English', 'd1'), voice('Microsoft David', 'd2'),
+    voice('Microsoft Zira', 'z1'), voice('Microsoft Zira Desktop', 'z2'),
+    {...voice('Cloud', 'c'), localService:false}];
+  speaker.prefs.voice = 'd2';
+  assert.deepEqual(speaker.localVoices().map(v => v.voiceURI), ['d2', 'z1']);
+});
+
+test('SAM worker has isolated WebAssembly permission', async t => {
+  const url = await serve(PUBLIC, t);
+  const response = await fetch(url + 'sam-worker.js');
+  assert.equal(response.status, 200);
+  const policy = response.headers.get('content-security-policy');
+  assert.match(policy, /'wasm-unsafe-eval'/);
+  assert.doesNotMatch(policy, /blob:|'unsafe-eval'/);
 });
