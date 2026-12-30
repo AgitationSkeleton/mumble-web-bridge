@@ -116,3 +116,19 @@ test('filters: html stripping and link/name samples', () => {
     assert.equal(findUrl(t).hit, false, t);
   assert.equal(checkName('Raccoon').hit, false);
 });
+
+
+test('Silk assets and scoped VOX worker policy', async t => {
+  const url = await serve(PUBLIC, t);
+  for (const key of ['user','user_comment','user_add','user_edit','user_delete','transmit_blue']) {
+    const res = await fetch(url + 'icons/silk/' + key + '.png');
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.equal(res.status, 200);
+    await res.arrayBuffer();
+  }
+  const worker = await fetch(url + 'vox-worker.js?use-scheduling-api');
+  assert.equal(worker.status, 200);
+  assert.match(worker.headers.get('content-security-policy'), /'wasm-unsafe-eval'/);
+  const page = await fetch(url);
+  assert.doesNotMatch(page.headers.get('content-security-policy'), /wasm-unsafe-eval|worker-src blob:/);
+});

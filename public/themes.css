@@ -361,3 +361,8 @@ body[data-theme=yotsuba] {
     background:Canvas; color:CanvasText; border-color:CanvasText; text-shadow:none;
   }
 }
+
+/* Explicit icon preference also applies to the text-mode skins. */
+body #tree .node img.silk { display:inline-block; width:16px; height:16px; flex:none; }
+body #tree .node.chan:has(.silk)::before { content:none; }
+#tree .node.user.talking .silk { filter:drop-shadow(0 0 2px var(--talk)); }

@@ -82,6 +82,22 @@ Select a preview to see the full-size screenshot. All 19 previews show the gener
 These are unofficial themes. Fonts are served locally. See [third-party notices](NOTICE.md) for sources and licenses.
 
 
+## Silk icons and local VOX speech
+
+**Settings → Appearance → Silk channel and user icons** is on by default. Channels use a transmitter. Speaking and muted states take precedence over account icons. The account marker is informational only. SuperUser (ID 0) is identified automatically. To label additional admins, set `adminUserIds` in `public/config.js` to their numeric registered Mumble IDs. The normal roster does not provide admin group membership. This list is visible to browsers and grants no permissions.
+
+| Channel | Guest | Registered | Admin | Speaking | Muted |
+| --- | --- | --- | --- | --- | --- |
+| ![Transmitter](public/icons/silk/transmit_blue.png) | ![User](public/icons/silk/user.png) | ![Registered](public/icons/silk/user_add.png) | ![Admin](public/icons/silk/user_edit.png) | ![Speaking](public/icons/silk/user_comment.png) | ![Muted](public/icons/silk/user_delete.png) |
+
+[Silk by Mark James](https://www.famfamfam.com/lab/icons/silk/) is licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The icons come from [legacy-icons/famfamfam-silk](https://github.com/legacy-icons/famfamfam-silk).
+
+**Settings → Speech → Voice** defaults to a local device voice. When enabled by the operator, **VOX (VoxTalk)** synthesizes English speech locally in a worker. Its first use downloads about 6 MB from this site and the emulator allocates 128 MiB of guest memory. The worker exits after a minute of inactivity. Text stays in the browser. Chat cannot trigger VoxTalk sound commands.
+
+
+
+The generic checkout leaves VOX disabled. To enable it, obtain a local [VoxTalk checkout](https://github.com/AgitationSkeleton/voxtalk/tree/6669363e7f272559c3da0aa5cb72d8cee4e13995) with built docs and review [the third-party notices](https://github.com/AgitationSkeleton/voxtalk/blob/main/THIRD_PARTY_NOTICES.md). Only install components you can distribute to visitors. Run `node install-vox.mjs /path/to/voxtalk` from this repository, set `vox: true` in `public/config.js`, and restart the bridge. The installer copies the locally supplied FlexTalk runtime, VoxTalk code, v86 and notices to the ignored `public/vox/` directory. It excludes game sound effects and MP3 encoding. The reverse proxy must preserve the worker-specific Content Security Policy.
+
 ## Setup guide
 
 ### 1. Requirements

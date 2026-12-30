@@ -8,6 +8,8 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 const TYPES = {
+  '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8',
+  '.bin': 'application/octet-stream', '.gz': 'application/gzip',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg',
   '.ttf': 'font/ttf', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
@@ -55,6 +57,9 @@ export async function serveAssets(req, res) {
     if (!route.startsWith('/') || !base || !assets.has(name)) return finish(404);
     const file = await realpath(path.join(base, name));
     if (path.relative(base, file) !== path.normalize(name)) return finish(404);
+    if (name === 'vox-worker.js') {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'");
+    }
     handle = await open(file, 'r');
     const st = await handle.stat();
     if (!st.isFile()) return finish(404);

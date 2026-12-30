@@ -92,7 +92,7 @@ function savePref(session, lp) {
   store.set('userPrefs', savedPrefs);
 }
 let generation = 0;               // bumps on every connection so stale speech never plays
-const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }));
+const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true);
 const speak = (kind, text, extra = {}) => speaker.say({ kind, text, generation, ...extra });
 
 // ---------- state ----------
@@ -449,6 +449,7 @@ function setTransmit(on) {
 function markTalking(u) {
   const row = document.querySelector(`.node.user[data-s="${u.session}"]`);
   if (row) row.classList.toggle('talking', u.session === me ? talking : u.talkUntil > performance.now());
+  if (row && silk.checked) updateIcon(row, u);
 }
 setInterval(() => { const now = performance.now(); for (const u of users.values()) if (u.session !== me && u.talkUntil && u.talkUntil < now) { u.talkUntil = 0; markTalking(u); } }, 150);
 
@@ -478,6 +479,38 @@ function joinChannel(id) {
 
 // ---------- tree ----------
 const tree = $('#tree');
+const silk = $('#silk-icons');
+silk.checked = store.get('silkIcons', true) !== false;
+silk.addEventListener('change', () => {
+  store.set('silkIcons', silk.checked);
+  renderTree();
+});
+
+function silkIcon(icon, label) {
+  const img = document.createElement('img');
+  img.className = 'silk';
+  img.width = img.height = 16;
+  img.src = 'icons/silk/' + icon + '.png';
+  img.alt = img.title = label;
+  return img;
+}
+
+function updateIcon(row, u) {
+  const img = row.querySelector('.silk');
+  if (!img) return;
+  const registered = Number.isSafeInteger(u.userId) && u.userId >= 0 && u.userId < 0xffffffff;
+  const admin = registered && (u.userId === 0 || SITE.adminUserIds?.includes(u.userId));
+  const role = admin ? 'Server admin' : registered ? 'Registered user' : 'User';
+  const muted = u.mute || u.deaf || u.suppress || row.classList.contains('localmute') ||
+    (u.session === me ? selfMute || selfDeaf : u.selfMute || u.selfDeaf);
+  const speaking = row.classList.contains('talking');
+  const key = muted ? 'user_delete' : speaking ? 'user_comment' : admin ? 'user_edit' : registered ? 'user_add' : 'user';
+  if (img.dataset.key !== key) {
+    img.dataset.key = key;
+    img.src = 'icons/silk/' + key + '.png';
+  }
+  img.alt = img.title = role + (muted ? ', muted' : speaking ? ', speaking' : '');
+}
 function renderTree() {
   tree.textContent = '';
   const root = channels.get(0);
@@ -495,6 +528,7 @@ function renderTree() {
     row.style.paddingLeft = (6 + depth * 16) + 'px';
     if (selected?.kind === 'chan' && selected.id === c.id) row.classList.add('sel');
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = c.name || (c.id === 0 ? 'Root' : '');
+    if (silk.checked) row.append(silkIcon('transmit_blue', 'Channel'));
     row.append(nm);
     const icon = TEAM_ICONS[(c.name || '').trim().toLowerCase()];
     if (icon) { const img = document.createElement('img'); img.className = 'team'; img.src = icon; img.alt = ''; row.append(img); }
@@ -512,7 +546,7 @@ function renderTree() {
       if (u.session === me ? talking : u.talkUntil > performance.now()) ur.classList.add('talking');
       const dot = document.createElement('span'); dot.className = 'dot';
       const n = document.createElement('span'); n.className = 'name'; n.textContent = u.name;
-      ur.append(dot, n);
+      ur.append(silk.checked ? silkIcon('user', 'User') : dot, n);
       const flags = [];
       if (u.mute) flags.push('server muted'); else if (u.selfMute && !u.selfDeaf) flags.push('muted');
       if (u.deaf) flags.push('server deafened'); else if (u.selfDeaf) flags.push('deafened');
@@ -524,6 +558,7 @@ function renderTree() {
       }
       if (u.recording) flags.push('recording');
       if (flags.length) { const f = document.createElement('span'); f.className = 'flags'; f.textContent = '(' + flags.join(', ') + ')'; ur.append(f); }
+      updateIcon(ur, u);
       tree.append(ur);
     }
     const sub = (kids.get(c.id) || []).sort((a, b) => (a.position - b.position) || a.name.localeCompare(b.name));
@@ -669,6 +704,7 @@ $('#chatform').addEventListener('submit', (e) => {
 // ---------- UI state ----------
 function updateUi() {
   const ok = online && synced;
+  if (ok && silk.checked && users.has(me)) markTalking(users.get(me));
   for (const el of document.querySelectorAll('[data-needs="online"]')) el.disabled = !ok;
   $('#tb-mute').classList.toggle('on', ok && selfMute);
   $('#tb-mute').textContent = selfMute && ok ? 'Unmute' : 'Mute';
@@ -718,7 +754,7 @@ $('#connectform').addEventListener('submit', (e) => {
   if (!NAME_RE.test(nick)) { setStatus('That nickname has characters the server won’t accept. No spaces.'); return; }
   store.set('nick', nick);
   // create/resume the AudioContext inside the click so autoplay rules allow it
-  if (!ctx && (support.decode || support.encode)) {
+  if (!ctx && (support.decode || support.encode || speaker.vox)) {
     try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); }
     catch { try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { ctx = null; } }
   }
@@ -783,10 +819,12 @@ function fillVoices() {
   sel.textContent = '';
   const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Device default';
   sel.append(auto);
+  if (speaker.vox) sel.add(new Option('VOX (VoxTalk)', 'builtin:vox'));
   for (const v of speaker.localVoices()) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.append(o); }
   sel.value = speaker.prefs.voice && [...sel.options].some((o) => o.value === speaker.prefs.voice) ? speaker.prefs.voice : '';
   $('#sp-engine').textContent = speaker.engineLabel();
 }
+speaker.onStatus = () => { $('#sp-engine').textContent = speaker.engineLabel(); };
 speaker.onVoices = fillVoices;
 fillVoices();
 $('#sp-voice').addEventListener('change', () => { speaker.setPref('voice', $('#sp-voice').value); $('#sp-engine').textContent = speaker.engineLabel(); });

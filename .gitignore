@@ -3,3 +3,4 @@ data/
 *.log
 ecosystem.config.cjs
 .env
+/public/vox/

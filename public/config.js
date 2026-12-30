@@ -1,5 +1,7 @@
 // Site settings for your deployment. This file is served to browsers: no secrets.
 export const SITE = {
+  vox: false, // Install the optional runtime first. See README.
+  adminUserIds: [], // Additional registered IDs to label as admins. Display only.
   title: 'Mumble Web',
   serverName: 'My Mumble Server',
   serverAddress: 'mumble.example.com:64738',   // shown to users; '' hides it

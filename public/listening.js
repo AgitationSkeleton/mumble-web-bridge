@@ -1,6 +1,7 @@
+import { VoxPlayer } from './vox-player.js';
 // Local listening helpers: per-user local volume/mute and spoken events.
 // Policy helpers are from the reviewed staging/security proposal. Speech uses the
-// browser's on-device voices only (SpeechSynthesisVoice.localService); text never
+// browser's local VOX engine or device voices (SpeechSynthesisVoice.localService); text never
 // goes to a remote speech service, and nothing here sends anything to the server.
 
 export function speakerGain(percent, muted) {
@@ -39,7 +40,9 @@ const MAX_QUEUE = 5, EXPIRE_MS = 15000, UTTER_TIMEOUT_MS = 20000;
 
 export class Speaker {
   // getState() -> the state object maySpeak() expects (without `enabled`/`chat`/... which come from prefs)
-  constructor(store, getState) {
+  constructor(store, getState, audioContext, enableVox = false) {
+    this.audioContext = audioContext;
+    this.vox = enableVox ? new VoxPlayer() : null;
     this.store = store;
     this.getState = getState;
     this.prefs = {
@@ -58,13 +61,16 @@ export class Speaker {
     }
   }
   setPref(k, v) {
+    if (k === 'voice') { this.cancel(); this.vox?.release(); this.voxStatus = ''; }
     this.prefs[k] = v;
     this.store.set({ enabled: 'speech', chat: 'speechChat', status: 'speechEvents', privateOptIn: 'speechPrivate', selfOptIn: 'speechSelf', voice: 'speechVoice', volume: 'speechVolume' }[k], v);
     if (k === 'enabled' && !v) this.cancel();
   }
   localVoices() { return this.voices.filter((v) => v.localService === true); }
   voice() { return localVoice(this.voices, navigator.language || 'en', this.prefs.voice); }
+  useVox() { return this.vox && this.prefs.voice === 'builtin:vox'; }
   engineLabel() {
+    if (this.useVox()) return this.voxStatus || 'VOX via VoxTalk (local, loads on first use)';
     if (!this.api) return 'Speech isn’t available in this browser.';
     const v = this.voice();
     return v ? `On-device voice: ${v.name}` : 'No on-device voice found, so events are shown but not spoken.';
@@ -75,7 +81,7 @@ export class Speaker {
   // Events that arrive while you're transmitting are queued (not dropped) and spoken once you
   // stop, so speech never plays into an open mic but your own sent messages still get read.
   say(event) {
-    if (!this.api || !maySpeak(event, { ...this.state(), transmitting: false })) return;
+    if ((!this.api && !this.useVox()) || !maySpeak(event, { ...this.state(), transmitting: false })) return;
     const text = speechText(event.text);
     if (!text) return;
     const now = Date.now();
@@ -97,6 +103,7 @@ export class Speaker {
     if (this.state().transmitting) return;   // resumed by resume() when transmission ends
     const ev = this.queue.shift();
     if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, { ...this.state(), transmitting: false })) return this.next();
+    if (this.useVox()) return this.playVox(ev);
     const voice = this.voice();
     if (!voice) { this.queue.length = 0; return; }
     const u = new SpeechSynthesisUtterance(ev.text);
@@ -109,7 +116,35 @@ export class Speaker {
     this.timer = setTimeout(() => { this.api.cancel(); done(); }, UTTER_TIMEOUT_MS);
     this.api.speak(u);
   }
+  playVox(ev) {
+    this.current = ev;
+    this.busy = true;
+    this.voxStatus = 'VOX - preparing speech...';
+    this.onStatus?.();
+    const allowed = () => {
+      const state = this.state();
+      return this.current === ev && !state.deaf && !state.transmitting &&
+        (ev.test || (Date.now() - ev.at <= EXPIRE_MS && maySpeak(ev, state)));
+    };
+    this.vox.play(this.audioContext(), ev.text, this.prefs.volume, allowed, () => {
+      this.voxStatus = 'VOX - speaking';
+      this.onStatus?.();
+    }, error => {
+      if (this.current !== ev) return;
+      this.voxStatus = error ? 'VOX unavailable. Retry or choose a device voice.' : 'VOX via VoxTalk (local)';
+      this.current = null;
+      this.busy = false;
+      this.onStatus?.();
+      if (error) this.queue.length = 0;
+      this.next();
+    });
+  }
   test() {
+    if (this.useVox()) {
+      if (this.state().deaf || this.state().transmitting) return;
+      this.cancel();
+      return this.playVox({test:true, text:'Attention. This is how chat will sound.'});
+    }
     if (!this.api) return;
     const v = this.voice(); if (!v) return;
     this.api.cancel();
@@ -120,13 +155,20 @@ export class Speaker {
   // transmission started: stop the current utterance but keep it (and the queue) for later
   pauseForTalk() {
     if (!this.busy) return;
-    if (this.current) this.queue.unshift(this.current);
+    if (this.current && !this.current.test) this.queue.unshift(this.current);
+    this.current = null;
+    this.stopVox();
     clearTimeout(this.timer);
     this.busy = false;
     try { this.api?.cancel(); } catch {}
   }
   resume() { this.next(); }
+  stopVox() {
+    this.vox?.stop();
+    if (this.useVox()) { this.voxStatus = ''; this.onStatus?.(); }
+  }
   cancel() {
+    this.stopVox();
     this.current = null;
     this.queue.length = 0;
     clearTimeout(this.timer);
