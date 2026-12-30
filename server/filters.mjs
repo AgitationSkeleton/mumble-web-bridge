@@ -101,13 +101,15 @@ export function loadLists() {
   const digitTerms = slurs.filter((t) => /^[0-9]+$/.test(t));
   const mk = (arr) => arr.length ? new RegExp(arr.map(termRegex).join('|')) : null;
   const allowRe = allow.length ? new RegExp(allow.sort((a, b) => b.length - a.length).map(termRegex).join('|'), 'g') : null;
+  const sites = readList('sites.txt').map((w) => w.replace(/[^a-z0-9]/g, '')).filter((w) => w.length >= 4);
   lists = {
+    sites: sites.length ? new RegExp(sites.sort((a, b) => b.length - a.length).join('|')) : null,
     any: mk([...longTerms, ...shortTerms]),
     long: mk(longTerms),
     shortWord: shortTerms.length ? new RegExp('^(?:' + shortTerms.map(termRegex).join('|') + ')$') : null,
     allowRe,
     digitTerms,
-    counts: { slurs: slurs.length, allow: allow.length },
+    counts: { slurs: slurs.length, allow: allow.length, sites: sites.length },
   };
   return lists.counts;
 }
@@ -177,35 +179,64 @@ const SCHEME = /(?:^|[^a-z])(?:h\W{0,3}[tx]\W{0,3}[tx]\W{0,3}p\W{0,3}s?\W{0,3}[:
 const SINGLE = String.raw`[a-z0-9](?![a-z0-9])`, SEP = String.raw`[\s_*\-~]*`;
 const SPACED_RUN = new RegExp(String.raw`(?<![a-z0-9])(?:${SINGLE}${SEP}){3,}${SINGLE}(?:${SEP}\.${SEP}(?:${SINGLE}${SEP})*${SINGLE})*`, 'g');
 
+// spelled-out dots people use to dodge filters ("dot", "d0t", "dawt", "period", ...)
+const DOTWORD = String.raw`(?:dot|d0t|dawt|dott|doot|dotz|period|punkt|punto|point)`;
+const DELIM = String.raw`[\s_\-*~|+]`;
+// high-risk TLDs also caught when separated only by spaces ("porn gov", "site com")
+const BARE_TLDS = 'com|gov|xxx|onion|ru|xyz|tk|porn';
+// ordinary words that may sit before "com"/"gov" in normal chat ("the gov", "team com")
+const SPACE_TLD_STOP = new Set('the that this these those its his her their our your my any some all and but not was were are is are has had have will would can could team red blue green yellow with from about like just more less big new old good bad real said says what when where which there here then than they them gov com'.split(' '));
+const SPACE_TLD = new RegExp(String.raw`(?:^|[^a-z0-9])([a-z0-9-]{3,63})\s+(?:${BARE_TLDS})(?![a-z0-9])`);
+// dotted / spaced single letters ending in a TLD: "p.o.r.n.g.o.v"
+const LETTER_RUN = /(?<![a-z0-9])(?:[a-z0-9][\s._*~-]+){4,}[a-z0-9](?![a-z0-9])/g;
+const RUN_TLD = new RegExp(String.raw`(?:${SPACED_TLDS})$`);
+const REVERSED_DOMAIN = new RegExp(String.raw`(?:^|[^a-z0-9-])((?:[a-z0-9-]{2,63}\.)+(?:${SPACED_TLDS}))(?![a-z0-9-])`);
+
 function urlCandidates(text) {
   let t = baseNormalize(text).replace(DOTS, '.');
   t = t.replace(/%2e/gi, '.').replace(/%2f/gi, '/').replace(/%3a/gi, ':');
   // spelled / bracketed dots and slashes
-  t = t.replace(/\s*[\(\[\{<]\s*(?:dot|d0t|dt|period|punkt|punto|point|\.|,)\s*[\)\]\}>]\s*/g, '.')
-       .replace(/\s+(?:dot|d0t)\s+/g, '.')
-       .replace(/(?:\.|\s|^)(?:dot|d0t)(com|net|org|ru|gg|io|xyz|me|tv|co|uk|de)\b/g, '.$1')
+  t = t.replace(new RegExp(String.raw`\s*[\(\[\{<]\s*(?:${DOTWORD}|dt|\.|,)\s*[\)\]\}>]\s*`, 'g'), '.')
+       .replace(new RegExp(String.raw`${DELIM}+${DOTWORD}${DELIM}+`, 'g'), '.')
+       .replace(new RegExp(String.raw`${DOTWORD}(?=(?:${SPACED_TLDS})(?![a-z0-9]))`, 'g'), '.')
        .replace(/\s*[\(\[\{<]\s*(?:slash|\/)\s*[\)\]\}>]\s*/g, '/')
        .replace(/\s+slash\s+/g, '/')
-       .replace(/,(?=(?:com|net|org|ru|gg|io|xyz)\b)/g, '.');
+       // comma / semicolon / pipe / backslash / underscore used as a dot before a TLD
+       .replace(new RegExp(String.raw`\s*[,;|\_]\s*(?=(?:${SPACED_TLDS})(?![a-z0-9]))`, 'g'), '.');
   // letter-spaced runs: "g o o g l e . c o m" -> "google.com"
   // (only standalone single characters are joined, so neighbouring words stay apart)
   const unspaced = t
     .replace(SPACED_RUN, (run) => run.replace(/[\s_*\-~]+/g, ''))
     .replace(/\.[\s_*\-~]*((?:[a-z0-9](?![a-z0-9])[\s_*\-~]*){1,5}[a-z0-9](?![a-z0-9]))/g, (m, tld) => '.' + tld.replace(/[\s_*\-~]+/g, ''));
   const leet = (s) => s.replace(/0/g, 'o').replace(/3/g, 'e').replace(/@/g, 'a').replace(/\$/g, 's').replace(/1/g, 'l').replace(/!/g, 'i');
-  return { t, unspaced, leet: leet(t), leetUnspaced: leet(unspaced) };
+  const joined = leet(t).replace(/[^a-z0-9]+/g, '');   // all letters/digits run together, for site names
+  return { t, unspaced, leet: leet(t), leetUnspaced: leet(unspaced), joined, reversed: [...leet(unspaced)].reverse().join('') };
+}
+
+function letterRunHit(s) {
+  for (const m of s.match(LETTER_RUN) || []) {
+    const j = m.replace(/[^a-z0-9]/g, '');
+    if (j.length >= 5 && RUN_TLD.test(j)) return m;
+  }
+  return null;
 }
 
 export function findUrl(text) {
+  if (!lists) loadLists();
   const c = urlCandidates(text);
   const tests = [
     ['scheme', (s) => s.match(SCHEME), [c.t, c.unspaced]],
     ['://', (s) => s.match(/:\s*\/\s*\//), [c.t]],
-    ['www', (s) => s.match(/(?:^|[^a-z])w\W?w\W?w\s*[.,]/), [c.t, c.unspaced]],
+    ['www', (s) => s.match(/(?:^|[^a-z])w\W?w\W?w(?![a-z])/), [c.t, c.unspaced]],
+    ['http', (s) => s.match(/(?:^|[^a-z])h\W{0,3}[tx]\W{0,3}[tx]\W{0,3}p\W{0,3}s?(?![a-z])/), [c.t, c.unspaced]],
     ['ip', (s) => s.match(/(?:^|[^0-9.])(\d{1,3}(?:\s*\.\s*\d{1,3}){3})(?![0-9])/), [c.t, c.unspaced]],
     ['domain', (s) => s.match(TIGHT_DOMAIN), [c.t, c.unspaced, c.leet, c.leetUnspaced]],
     ['spaced domain', (s) => s.match(SPACED_DOMAIN), [c.t, c.unspaced, c.leet, c.leetUnspaced]],
+    ['space tld', (s) => { const m = s.match(SPACE_TLD); return m && !SPACE_TLD_STOP.has(m[1]) ? m : null; }, [c.t, c.leet]],
+    ['letter run', (s) => { const r = letterRunHit(s); return r ? [r] : null; }, [c.t, c.leet]],
+    ['reversed domain', (s) => s.match(REVERSED_DOMAIN), [c.reversed]],
     ['invite', (s) => s.match(/(?:discord(?:app)?|dsc)\s*\.?\s*(?:gg|com|io|me)\b|\.gg\s*\/|\/invite\//), [c.t, c.unspaced]],
+    ['site name', (s) => (lists.sites ? s.match(lists.sites) : null), [c.joined]],
   ];
   for (const [kind, fn, inputs] of tests) {
     for (const s of inputs) {

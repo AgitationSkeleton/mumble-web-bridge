@@ -72,8 +72,10 @@ export class Speaker {
   state() { return { ...this.getState(), enabled: this.prefs.enabled, chat: this.prefs.chat, status: this.prefs.status, privateOptIn: this.prefs.privateOptIn, selfOptIn: this.prefs.selfOptIn }; }
 
   // event: {kind, generation, text, self?, muted?, private?}
+  // Events that arrive while you're transmitting are queued (not dropped) and spoken once you
+  // stop, so speech never plays into an open mic but your own sent messages still get read.
   say(event) {
-    if (!this.api || !maySpeak(event, this.state())) return;
+    if (!this.api || !maySpeak(event, { ...this.state(), transmitting: false })) return;
     const text = speechText(event.text);
     if (!text) return;
     const now = Date.now();
@@ -92,15 +94,17 @@ export class Speaker {
   }
   next() {
     if (this.busy || !this.queue.length) return;
+    if (this.state().transmitting) return;   // resumed by resume() when transmission ends
     const ev = this.queue.shift();
-    if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, this.state())) return this.next();
+    if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, { ...this.state(), transmitting: false })) return this.next();
     const voice = this.voice();
     if (!voice) { this.queue.length = 0; return; }
     const u = new SpeechSynthesisUtterance(ev.text);
     u.voice = voice; u.lang = voice.lang;
     u.volume = Math.min(1, Math.max(0, this.prefs.volume / 100));
     this.busy = true;
-    const done = () => { if (!this.busy) return; this.busy = false; clearTimeout(this.timer); this.next(); };
+    this.current = ev;
+    const done = () => { if (!this.busy || this.current !== ev) return; this.busy = false; this.current = null; clearTimeout(this.timer); this.next(); };
     u.onend = done; u.onerror = done;
     this.timer = setTimeout(() => { this.api.cancel(); done(); }, UTTER_TIMEOUT_MS);
     this.api.speak(u);
@@ -113,7 +117,17 @@ export class Speaker {
     u.voice = v; u.lang = v.lang; u.volume = Math.min(1, this.prefs.volume / 100);
     this.api.speak(u);
   }
+  // transmission started: stop the current utterance but keep it (and the queue) for later
+  pauseForTalk() {
+    if (!this.busy) return;
+    if (this.current) this.queue.unshift(this.current);
+    clearTimeout(this.timer);
+    this.busy = false;
+    try { this.api?.cancel(); } catch {}
+  }
+  resume() { this.next(); }
   cancel() {
+    this.current = null;
     this.queue.length = 0;
     clearTimeout(this.timer);
     this.busy = false;

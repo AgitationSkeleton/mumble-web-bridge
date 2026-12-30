@@ -153,6 +153,7 @@ The file reloads within about 3 s of saving. Connected browsers get chat-policy 
 | `maxSessions`, `maxSessionsPerIp` | `100`, `3` | Session caps. IPv6 is counted per /64. |
 | `connectsPerWindow`, `connectsPerIpPerWindow`, `connectWindowSec` | auto, `8`, `120` | Connection rate limits that keep Murmur's autoban from firing. |
 | `textBurst`, `textPerSec`, `voicePacketsPerSec` | `5`, `1`, `120` | Per-session message rate limits. |
+| `statusSource` / `statusOrigins` | `""` / `[]` | Optional public `/status.json` (channels with user names and mute/deafen flags) for website widgets. Set `"gtmurmur:host:port"` to read a [modern-gtmurmur](https://github.com/AgitationSkeleton/modern-gtmurmur) service; it respects that service's public-channel and show-users settings and never includes IPs. Cached for 10 s. List the websites allowed to read it cross-origin. |
 
 The word lists are `server/filters/slurs.txt` and `allow.txt`. The allow list holds ordinary words that contain a listed term, so they aren't blocked. Edit both freely.
 

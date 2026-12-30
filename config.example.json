@@ -29,5 +29,7 @@
   "newAddressesPerHour": 300,
   "textBurst": 5,
   "textPerSec": 1,
-  "voicePacketsPerSec": 120
+  "voicePacketsPerSec": 120,
+  "statusSource": "",
+  "statusOrigins": []
 }

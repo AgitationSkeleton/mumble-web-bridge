@@ -399,7 +399,7 @@ function setTransmit(on) {
   if (on === talking) return;
   talking = on;
   vin?.setTransmitting(on);
-  if (on) speaker.cancel();   // don't feed speech into our own mic
+  if (on) speaker.pauseForTalk(); else speaker.resume();   // never speak into an open mic; catch up after
   $('#tb-meter').classList.toggle('talking', on);
   $('#set-meter').classList.toggle('talking', on);
   $('#tb-ptt').classList.toggle('talking', on);

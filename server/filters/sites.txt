@@ -1,0 +1,26 @@
+# Site names blocked by the strict link filter even without a TLD ("go to pornhub",
+# "only fans", "p o r n h u b"). Matched against the message with all spaces and
+# punctuation removed, so keep entries distinctive (4+ letters) to avoid false positives.
+# adult
+pornhub
+xvideos
+xnxx
+xhamster
+redtube
+youporn
+onlyfans
+fansly
+chaturbate
+stripchat
+spankbang
+motherless
+brazzers
+nhentai
+rule34
+# shorteners / IP loggers
+bitly
+tinyurl
+shorturl
+grabify
+iplogger
+blasze

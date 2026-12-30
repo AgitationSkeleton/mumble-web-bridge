@@ -85,6 +85,11 @@ const DEFAULTS = {
   newAddressesPerHour: 300,       // cap on new per-user addresses (anti address-flooding)
   textBurst: 5, textPerSec: 1,    // per-session chat rate (Murmur's own default is 5/1)
   voicePacketsPerSec: 120,
+  // Public channel/user list at /status.json for website widgets (off unless a source is set).
+  // "gtmurmur:<host>:<port>" reads a modern-gtmurmur JSON service, which already applies its
+  // own public-channel and show-users privacy settings and never includes IPs.
+  statusSource: '',
+  statusOrigins: [],              // websites allowed to read it cross-origin, e.g. ["https://example.com"]
 };
 let cfg = null;
 let geoSet = new RangeSet().finish();
@@ -471,6 +476,56 @@ function onClientMessage(s, data, isBinary) {
   // anything else is dropped
 }
 
+// ---------- public status (/status.json) ----------
+const status = { at: 0, body: null, pending: null };
+function readGtMurmur(host, port) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect({ host, port });
+    const chunks = []; let size = 0;
+    s.setTimeout(3000, () => s.destroy(new Error('timeout')));
+    s.on('connect', () => s.write('json'));
+    s.on('data', (d) => { size += d.length; if (size > 2e6) s.destroy(new Error('too large')); else chunks.push(d); });
+    s.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { reject(e); } });
+    s.on('error', reject);
+  });
+}
+// Reduce to what a widget needs: channel tree with user names and mute/deafen flags.
+function publicStatus(doc) {
+  const channels = [];
+  let total = 0;
+  const walk = (c, depth) => {
+    if (!c || typeof c !== 'object' || depth > 32) return;
+    const users = (Array.isArray(c.users) ? c.users : []).map((u) => ({
+      name: String(u.name ?? '').slice(0, 64),
+      muted: !!(u.mute || u.selfMute || u.suppress), deafened: !!(u.deaf || u.selfDeaf),
+    })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    total += users.length;
+    channels.push({ id: Number(c.id), parent: Number(c.parent), name: String(c.name ?? '').slice(0, 64), users });
+    for (const k of Array.isArray(c.channels) ? c.channels : []) walk(k, depth + 1);
+  };
+  walk(doc.root, 0);
+  return { online: true, name: String(doc.name ?? '').slice(0, 100), users: total, maxUsers: Number(doc.x_gtmurmur_max_users) || null, channels, updated: new Date().toISOString() };
+}
+async function getStatus() {
+  if (status.body && Date.now() - status.at < 10000) return status.body;
+  if (!status.pending) {
+    const m = /^gtmurmur:(.+):(\d+)$/.exec(String(cfg.statusSource || ''));
+    status.pending = (m ? readGtMurmur(m[1].replace(/^\[|\]$/g, ''), Number(m[2])).then(publicStatus) : Promise.reject(new Error('unsupported statusSource')))
+      .catch((e) => { log(`status source error ${q(e.message)}`); return { online: false, updated: new Date().toISOString() }; })
+      .then((body) => { status.body = JSON.stringify(body); status.at = Date.now(); status.pending = null; return status.body; });
+  }
+  return status.pending;
+}
+async function serveStatus(req, res) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=10', 'X-Content-Type-Options': 'nosniff', 'Vary': 'Origin' };
+  const origin = req.headers.origin;
+  if (origin && (cfg.statusOrigins || []).includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+  const body = await getStatus();
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 // ---------- servers ----------
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') {
@@ -478,6 +533,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     return res.end(JSON.stringify({ ok: true, active: sessions.size, queued: queue.length, recentConnects: connectTimes.length }));
   }
+  if (cfg.statusSource && String(req.url || '').split('?', 1)[0] === '/status.json') return void serveStatus(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch {} });
   void serveAssets(req, res);
 });
 server.headersTimeout = 15000;

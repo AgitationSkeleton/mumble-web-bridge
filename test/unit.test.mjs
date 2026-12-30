@@ -110,5 +110,9 @@ test('filters: html stripping and link/name samples', () => {
   assert.equal(htmlToText('a<img src="data:x">b<script>x</script>&lt;b&gt;'), 'a [image] bx<b>');
   assert.ok(findUrl('e x a m p l e . c o m').hit);
   assert.equal(findUrl('ok. so what now').hit, false);
+  for (const t of ['WWW,PORN,GOV', 'porn,gov', 'porndotgov', 'porn dawt gov', 'p.o.r.n.g.o.v', 'presidentialslutz com', 'vog.nrop', 'go to pornhub', 'only fans', 'WWW PORN', 'http porn', 'porn_dot_gov'])
+    assert.ok(findUrl(t).hit, t);
+  for (const t of ['the gov is bad', 'red team com on', 'period of time', 'nice combo', 'i have a com port', 'common sense'])
+    assert.equal(findUrl(t).hit, false, t);
   assert.equal(checkName('Raccoon').hit, false);
 });
