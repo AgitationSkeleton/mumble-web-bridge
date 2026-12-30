@@ -6,7 +6,7 @@ import { readFile, mkdtemp, writeFile, symlink, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { scanAssets, serveAssets } from '../server/static-assets.mjs';
-import { Speaker, localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
+import { MessageSounds, Speaker, localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
 import { RangeSet, subjectKey, parseCidr } from '../server/iprange.mjs';
 import { parseClientVoice, buildVoice, encode, decode, MSG_NAME } from '../public/proto.js';
 import { findUrl, checkName, htmlToText, privateMessageBlocked } from '../server/filters.mjs';
@@ -216,4 +216,36 @@ test('private messages and profile blobs use native Mumble field numbers', () =>
   assert.equal(state.comment, 'A');
   assert.deepEqual([...state.texture], [42]);
   assert.deepEqual([...state.texture_hash], [99]);
+});
+
+test('overlapping sounds hold speech until the last source ends, including failed loads', async () => {
+  const speaker = new Speaker({ get: (_, v) => v }, () => ({ synced:true, generation:1, chatAllowed:true }));
+  const sounds = new MessageSounds(speaker);
+  const spoken = [], sources = [];
+  speaker.api = {};
+  speaker.playDevice = ev => { spoken.push(ev.text); speaker.busy = true; };
+  const ctx = {
+    resume() {}, createGain: () => ({ gain:{}, disconnect() {} }),
+    createBufferSource() {
+      const source = { connect: () => ({connect() {}}), start() {}, stop() {}, disconnect() {} };
+      sources.push(source);
+      return source;
+    },
+  };
+  sounds.cache.set('tone', Promise.resolve({duration:1}));
+  const jobs = [sounds.play(ctx, 'tone'), sounds.play(ctx, 'tone')];
+  for (let i = 0; i < 8; i++) speaker.say({kind:'chat', text:String(i), generation:1});
+  await Promise.all(jobs);
+  assert.equal(sources.length, 2);
+  sources[1].onended();
+  assert.deepEqual(spoken, []);
+  sources[0].onended();
+  assert.deepEqual(spoken, ['0']);
+  assert.deepEqual(speaker.queue.map(e => e.text), ['1','2','3','4','5','6','7']);
+  speaker.cancel();
+  sounds.cache.set('bad', Promise.reject(Error('decode')));
+  const bad = sounds.play(ctx, 'bad');
+  speaker.say({kind:'chat', text:'next', generation:1});
+  await assert.rejects(bad, /decode/);
+  assert.deepEqual(spoken, ['0','next']);
 });

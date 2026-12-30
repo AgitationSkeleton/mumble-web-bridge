@@ -100,6 +100,15 @@
       <label>Volume <input type="range" id="vol" min="0" max="200" step="5" value="100"></label>
     </fieldset>
     <fieldset>
+      <legend>Message sounds</legend>
+      <label>Sound <select id="message-sound"><option value="">Off</option></select></label>
+      <label class="row"><input type="checkbox" id="sound-self"> Play for my own messages too</label>
+      <label>Sound volume <output id="sound-level"></output>
+        <input type="range" id="sound-volume" min="0" max="100" step="1"></label>
+      <div class="btns left"><button type="button" id="sound-preview">Preview sound</button></div>
+      <p class="hint" role="status" id="sound-error" hidden></p>
+    </fieldset>
+    <fieldset>
       <legend>Speech</legend>
       <label class="row"><input type="checkbox" id="sp-on"> Speak events</label>
       <label class="row"><input type="checkbox" id="sp-chat"> Chat messages</label>
@@ -118,6 +127,10 @@
       <label class="row"><input type="checkbox" id="silk-icons" checked> Silk channel and user icons</label>
       <label class="row"><input type="checkbox" id="silk-toolbar" checked> Silk menu and toolbar icons</label>
       <label>Theme<select data-theme-picker></select></label>
+      <div id="xp-options" hidden>
+        <label class="row"><input type="checkbox" id="xp-bliss"> Bliss wallpaper</label>
+        <label class="row"><input type="checkbox" id="xp-glass"> Transparent chat and channel windows</label>
+      </div>
       <div id="water-options">
       <label class="row"><input type="checkbox" id="animated-water" checked aria-describedby="water-state"> <span id="motion-label">Animated underwater background</span></label>
       <label class="row"><input id="water-force" type="checkbox"> Keep moving even at low FPS or with reduced motion</label>

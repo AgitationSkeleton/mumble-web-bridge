@@ -36,7 +36,67 @@ export function maySpeak(event, state) {
   return !!state.status && ['connected', 'joined', 'moved', 'left', 'kicked', 'banned', 'disconnected'].includes(event.kind);
 }
 
-const MAX_QUEUE = 5, EXPIRE_MS = 15000, UTTER_TIMEOUT_MS = 20000;
+// Count pending loads too: two messages can arrive before the first decode completes.
+export class MessageSounds {
+  constructor(speaker) {
+    this.speaker = speaker;
+    this.active = new Set();
+    this.cache = new Map();
+    this.volume = 0.5;
+  }
+  setVolume(value) {
+    this.volume = value;
+    for (const job of this.active) if (job.gain) job.gain.gain.value = value;
+  }
+  stop() {
+    for (const job of this.active) job.finish();
+  }
+  async play(ctx, url) {
+    if (!ctx || !url || !this.volume) return;
+    const job = {};
+    this.active.add(job);
+    const release = this.speaker.holdSpeech();
+    job.finish = () => {
+      if (!this.active.delete(job)) return;
+      clearTimeout(job.timer);
+      if (job.source) {
+        job.source.onended = null;
+        job.source.stop();
+        job.source.disconnect();
+      }
+      job.gain?.disconnect();
+      release();
+    };
+    job.timer = setTimeout(job.finish, 10000);
+    try {
+      if (!this.cache.has(url)) {
+        const load = fetch(url, { signal: AbortSignal.timeout(8000) }).then(r => {
+          if (!r.ok) throw Error('Sound unavailable');
+          return r.arrayBuffer();
+        }).then(bytes => ctx.decodeAudioData(bytes));
+        this.cache.set(url, load);
+        load.catch(() => this.cache.delete(url));
+      }
+      const [buffer] = await Promise.all([this.cache.get(url), ctx.resume()]);
+      if (!this.active.has(job)) return;
+      const gain = job.gain = ctx.createGain();
+      gain.gain.value = this.volume;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain).connect(ctx.destination);
+      source.onended = job.finish;
+      source.start();
+      job.source = source;
+      clearTimeout(job.timer);
+      job.timer = setTimeout(job.finish, buffer.duration * 1000 + 3000);
+    } catch (e) {
+      job.finish();
+      throw e;
+    }
+  }
+}
+
+const MAX_QUEUE = 64, EXPIRE_MS = 120000, UTTER_TIMEOUT_MS = 20000;
 
 export class Speaker {
   // getState() -> the state object maySpeak() expects (without `enabled`/`chat`/... which come from prefs)
@@ -52,6 +112,7 @@ export class Speaker {
       privateOptIn: store.get('speechPrivate', false), selfOptIn: store.get('speechSelf', true), voice: store.get('speechVoice', ''), volume: store.get('speechVolume', 80),
     };
     this.queue = [];
+    this.holds = new Set();
     this.busy = false;
     this.timer = null;
     this.api = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance === 'function' ? speechSynthesis : null;
@@ -123,8 +184,21 @@ export class Speaker {
     this.queue.push({ ...event, text, at: now });
     this.next();
   }
+  holdSpeech() {
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    this.holds.add(pending);
+    return () => {
+      if (!this.holds.delete(pending)) return;
+      release();
+      this.next();
+    };
+  }
+  async waitForSounds() {
+    while (this.holds.size) await Promise.all(this.holds);
+  }
   next() {
-    if (this.busy || !this.queue.length) return;
+    if (this.holds.size || this.busy || !this.queue.length) return;
     if (this.state().transmitting) return;   // resumed by resume() when transmission ends
     const ev = this.queue.shift();
     if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, this.state())) return this.next();
@@ -165,11 +239,11 @@ export class Speaker {
       this.onStatus?.();
       if (error) this.queue.length = 0;
       this.next();
-    });
+    }, () => this.waitForSounds());
   }
   test() {
     const state = this.state();
-    if (state.deaf || state.transmitting) return;
+    if (state.deaf || state.transmitting || this.holds.size) return;
     this.cancel();
     if (this.workerVoice()) return this.playWorker({test:true, text:'Attention. This is how chat will sound.'});
     if (this.api) this.playDevice({test:true, text:'This is how chat will sound.'});

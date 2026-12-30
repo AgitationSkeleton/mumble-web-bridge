@@ -88,6 +88,14 @@ Select a preview to see the full-size screenshot. All 19 previews show the gener
 These are unofficial themes. Fonts are served locally. See [third-party notices](NOTICE.md) for sources and licenses.
 
 
+## Message sounds and Bliss
+
+In **Settings > Message sounds**, choose a sound, preview it, set its volume and choose whether your own messages play it. Sounds start off. Overlapping alerts play together. Speech that has already started can finish, and queued speech starts after the last alert ends. The queue holds up to 64 entries for up to two minutes.
+
+Under **Settings > Appearance**, choose any Windows XP theme to enable Bliss and independently toggle translucent chat and channel panels. The wallpaper fills the viewport without stretching, cropping the edges when necessary.
+
+For self-hosting, put notification WAV files under `public/sounds/` and map filenames without extensions to display names in `SITE.messageSounds` in `public/config.js`. To enable the wallpaper option, supply `public/bliss.jpg` and set `SITE.bliss` to true. Reload the bridge config after adding files.
+
 ## Silk icons and local speech
 
 **Settings > Appearance > Silk menu and toolbar icons** is on by default and saved independently of the channel and user icons. The [FamFamFam Silk icons](https://github.com/legacy-icons/famfamfam-silk) are by Mark James, licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 const TYPES = {
+  '.wav': 'audio/wav',
   '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8',
   '.bin': 'application/octet-stream', '.gz': 'application/gzip',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

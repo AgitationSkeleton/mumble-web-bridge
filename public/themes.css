@@ -366,3 +366,13 @@ body[data-theme=yotsuba] {
 body #tree .node img.silk { display:inline-block; width:16px; height:16px; flex:none; }
 body #tree .node.chan:has(.silk)::before { content:none; }
 #tree .node.user.talking .silk { filter:drop-shadow(0 0 2px var(--talk)); }
+
+@media (forced-colors: none) {
+  body[data-theme].bliss { background: #3875bd url(bliss.jpg) center center / cover no-repeat; }
+  body[data-theme].bliss #panes { padding: clamp(8px, 2.5vmin, 30px); gap: clamp(8px, 1.5vmin, 20px); }
+  body[data-theme].bliss.glass #panes .panel {
+    background: color-mix(in srgb, var(--paper) 64%, transparent);
+    box-shadow: var(--sink), 0 3px 12px #00255542;
+  }
+  body[data-theme].bliss.glass #log .sys { opacity: 1; }
+}

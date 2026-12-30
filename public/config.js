@@ -1,5 +1,7 @@
 // Site settings for your deployment. This file is served to browsers: no secrets.
 export const SITE = {
+  bliss: false, // Set true after adding public/bliss.jpg.
+  messageSounds: {}, // e.g. { chime: 'Chime' } for public/sounds/chime.wav
   sam: false, // Software Automatic Mouth (local WebAssembly)
   vox: false, // Install the optional runtime first. See README.
   adminUserIds: [], // Additional registered IDs to label as admins. Display only.

@@ -23,7 +23,7 @@ export class SpeechPlayer {
     }
     if (this.worker) this.idle = setTimeout(() => this.release(), 60000);
   }
-  play(ctx, text, volume, allowed, started, finish) {
+  play(ctx, text, volume, allowed, started, finish, waitForSounds) {
     this.stop();
     clearTimeout(this.idle);
     const id = this.job;
@@ -40,10 +40,14 @@ export class SpeechPlayer {
       this.rendering = true;
       this.timeout = setTimeout(() => done(Error('Synthesis timed out')), 30000);
       this.worker.onerror = () => done(Error('Worker unavailable'));
-      this.worker.onmessage = ({data}) => {
+      this.worker.onmessage = async ({data}) => {
         if (id !== this.job || data.id !== id) return;
         this.rendering = false;
         if (data.error) return done(Error(data.error));
+        // Notifications can arrive while the worker is rendering the utterance.
+        clearTimeout(this.timeout);
+        await waitForSounds?.();
+        if (id !== this.job) return;
         if (data.empty || !allowed()) return done();
         try {
           const buffer = ctx.createBuffer(1, data.samples.length, this.rate);

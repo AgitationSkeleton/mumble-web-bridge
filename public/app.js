@@ -1,7 +1,7 @@
 import { MSG, MSG_NAME, decode, encode, frame, parseVoice, buildVoice, VOICE_OPUS } from './proto.js';
 import { voiceSupport, VoiceOut, VoiceIn } from './audio.js';
 import { underwater } from './underwater.js';
-import { Speaker, speakerGain } from './listening.js';
+import { MessageSounds, Speaker, speakerGain } from './listening.js';
 import { SITE } from './config.js';
 
 const $ = (s) => document.querySelector(s);
@@ -45,10 +45,25 @@ const themes = new Map([
   ['temple', 'TempleOS'],
 ]);
 const pickers = document.querySelectorAll('[data-theme-picker]');
+const xpThemes = new Set(['blue', 'olive', 'silver', 'embedded', 'royale', 'royale-dark', 'zune']);
+const bliss = $('#xp-bliss'), glass = $('#xp-glass');
+bliss.checked = store.get('bliss', false);
+glass.checked = store.get('blissGlass', true);
+function applyWallpaper() {
+  const xp = SITE.bliss && xpThemes.has(document.body.dataset.theme);
+  $('#xp-options').hidden = !xp;
+  glass.disabled = !bliss.checked;
+  document.body.classList.toggle('bliss', !!xp && bliss.checked);
+  document.body.classList.toggle('glass', !!xp && bliss.checked && glass.checked);
+}
+for (const [box, key] of [[bliss, 'bliss'], [glass, 'blissGlass']]) {
+  box.onchange = () => { store.set(key, box.checked); applyWallpaper(); };
+}
 function applyTheme(value) {
   const theme = themes.has(value) ? value : 'ocean';
   if (theme === 'ocean') delete document.body.dataset.theme;
   else document.body.dataset.theme = theme;
+  applyWallpaper();
   for (const picker of pickers) picker.value = theme;
   const fire = theme === 'redchanit' || theme === 'viosarcade';
   $('#water-options').hidden = !fire && theme !== 'ocean';
@@ -93,7 +108,11 @@ function savePref(session, lp) {
 }
 let generation = 0;               // bumps on every connection so stale speech never plays
 const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true, SITE.sam === true);
-const speak = (kind, text, extra = {}) => speaker.say({ kind, text, generation, ...extra });
+const sounds = new MessageSounds(speaker);
+function speak(kind, text, extra = {}) {
+  if (kind === 'chat' && synced && !selfDeaf && !extra.server && !extra.muted && (!extra.self || soundSelf.checked)) playNotification();
+  speaker.say({ kind, text, generation, ...extra });
+}
 
 // ---------- state ----------
 let ws = null, online = false, synced = false;
@@ -255,6 +274,7 @@ function disconnect(silent) {
 function goOffline(silent) {
   const was = online;
   online = false; synced = false;
+  speaker.cancel(); sounds.stop();
   clearInterval(pingTimer);
   setTransmit(false);
   vin?.stop(); vin = null; micOk = false;
@@ -341,7 +361,7 @@ function onMessage(type, p) {
       wrap.append(who, body);
       addLine(wrap);
       speak('chat', `${from ? from.name : 'Server'}${priv ? ' privately' : ''} says ${visible.textContent}`,
-        { self: m.actor === me, private: !!priv, muted: from ? prefOf(from.session).muted : false });
+        { server: m.actor === undefined, self: m.actor === me, private: !!priv, muted: from ? prefOf(from.session).muted : false });
       break;
     }
     case MSG.PermissionDenied:
@@ -379,7 +399,7 @@ function onUserState(m) {
   }
   if (u.session === me) {
     if (m.self_mute !== undefined) selfMute = m.self_mute;
-    if (m.self_deaf !== undefined) { selfDeaf = m.self_deaf; vout?.setDeaf(selfDeaf); }
+    if (m.self_deaf !== undefined) { selfDeaf = m.self_deaf; vout?.setDeaf(selfDeaf); if (selfDeaf) sounds.stop(); }
     updateUi();
   }
   renderTree();
@@ -474,7 +494,7 @@ function toggleMute() {
 function toggleDeaf() {
   if (!online) return;
   selfDeaf = !selfDeaf;
-  if (selfDeaf) { selfMute = true; speaker.cancel(); }
+  if (selfDeaf) { selfMute = true; speaker.cancel(); sounds.stop(); }
   send('UserState', { session: me, self_mute: selfMute, self_deaf: selfDeaf });
   vout?.setDeaf(selfDeaf);
   updateUi();
@@ -874,7 +894,7 @@ $('#connectform').addEventListener('submit', (e) => {
   if (!NAME_RE.test(nick)) { setStatus('That nickname has characters the server won’t accept. No spaces.'); return; }
   store.set('nick', nick);
   // create/resume the AudioContext inside the click so autoplay rules allow it
-  if (!ctx && (support.decode || support.encode || speaker.vox || speaker.sam)) {
+  if (!ctx && typeof AudioContext !== 'undefined') {
     try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); }
     catch { try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { ctx = null; } }
   }
@@ -926,6 +946,38 @@ $('#thr').value = settings.thr;
 $('#thr').addEventListener('input', () => { settings.thr = Number($('#thr').value); store.set('thr', settings.thr); updateUi(); });
 $('#vol').value = settings.vol;
 $('#vol').addEventListener('input', () => { settings.vol = Number($('#vol').value); store.set('vol', settings.vol); vout?.setVolume(settings.vol / 100); });
+
+// Notification volume is independent of incoming voice and speech synthesis.
+const soundSelect = $('#message-sound'), soundSelf = $('#sound-self'), soundVolume = $('#sound-volume');
+const soundNames = SITE.messageSounds || {};
+soundSelect.closest('fieldset').hidden = !Object.keys(soundNames).length;
+for (const [key, label] of Object.entries(soundNames)) soundSelect.add(new Option(label, key));
+soundSelect.value = store.get('messageSound', '');
+if (!soundSelect.value) soundSelect.value = '';
+soundSelf.checked = store.get('soundSelf', false);
+soundVolume.value = store.get('soundVolume', 50);
+function updateSound() {
+  $('#sound-level').textContent = soundVolume.value + '%';
+  sounds.setVolume(Number(soundVolume.value) / 100);
+  $('#sound-preview').disabled = !soundSelect.value || !sounds.volume;
+  $('#sound-error').hidden = true;
+}
+function playNotification() {
+  if (!soundSelect.value || selfDeaf) return;
+  sounds.play(ctx, 'sounds/' + soundSelect.value + '.wav').catch(() => {
+    $('#sound-error').textContent = 'Could not play this sound. Try another sound or reload.';
+    $('#sound-error').hidden = false;
+  });
+}
+soundSelect.onchange = () => {
+  store.set('messageSound', soundSelect.value);
+  if (!soundSelect.value) sounds.stop();
+  updateSound();
+};
+soundVolume.oninput = () => { store.set('soundVolume', Number(soundVolume.value)); updateSound(); };
+soundSelf.onchange = () => store.set('soundSelf', soundSelf.checked);
+$('#sound-preview').onclick = playNotification;
+updateSound();
 
 // speech settings
 for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-pause', 'pauseOnTalk'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
