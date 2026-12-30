@@ -25,6 +25,9 @@ const store = {
 const settings = { mode: store.get('mode', 'vad'), thr: store.get('thr', -45), vol: store.get('vol', 100) };
 const themes = new Map([
   ['ocean', 'Animated Underwater'],
+  ['redchanit', 'REDchanit'],
+  ['viosarcade', "Vio's Arcade"],
+  ['yotsuba', '4chan Yotsuba B'],
   ['classic', 'Windows 98 Classic'],
   ['blue', 'Windows XP Luna Blue'],
   ['olive', 'Windows XP Olive Green'],
@@ -47,7 +50,9 @@ function applyTheme(value) {
   if (theme === 'ocean') delete document.body.dataset.theme;
   else document.body.dataset.theme = theme;
   for (const picker of pickers) picker.value = theme;
-  $('#water-options').hidden = theme !== 'ocean';
+  const fire = theme === 'redchanit' || theme === 'viosarcade';
+  $('#water-options').hidden = !fire && theme !== 'ocean';
+  $('#motion-label').textContent = fire ? 'Animated fire background' : 'Animated underwater background';
 }
 for (const picker of pickers) {
   for (const [key, label] of themes) picker.add(new Option(label, key));

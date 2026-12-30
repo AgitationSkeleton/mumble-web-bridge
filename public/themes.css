@@ -285,6 +285,77 @@ body[data-theme=zune] {
   --meter:linear-gradient(#ffc087,#fa7a21 49%,#bf4200); --talk:#fa7a21;
   & #btn-connect { background:linear-gradient(#ffce84,#ffa447 46%,#fa8729 52%,#ed771f); color:#381900; }
 }
+/* REDchanit and Vio's Arcade share a steel shell and a flame header. */
+body:is([data-theme=redchanit],[data-theme=viosarcade]) {
+  --text:#fff; --face:#292929; --paper:#111; --edge:#888; --rim:#111;
+  --metal:linear-gradient(#969696,#6b6b6b 47%,#585858 53%,#3f3f3f);
+  --bar:#333; --title:#050505; --cap:white; --link:#55bdff; --warn:#ff9696;
+  --sel:#85221b; --accent:#ff795f; --round:0px; --button:var(--metal);
+  --lift:inset 1px 1px #bbb,inset -1px -1px #272727;
+  --sink:inset 2px 2px 7px #0009,inset -1px -1px 3px #777;
+  --brand:"REDchanit"; --fire:url(icons/fire.gif);
+  font:15px/1.35 "Segoe UI",Arial,sans-serif; color-scheme:dark;
+  background:linear-gradient(#3f3f3f,#000 55%);
+  & #menubar { background:#050505; padding:4px; border-color:var(--accent); }
+  & #toolbar { background:var(--metal); }
+  & #tb-logo::after { content:var(--brand); color:var(--accent); font:bold 18px Consolas,monospace; text-shadow:1px 1px 2px black; }
+  & :is(.dialog,.popover) { border:2px solid #696969; background:linear-gradient(#3f3f3f,#090909 80%); box-shadow:var(--sink),0 8px 25px #000a; }
+  & :is(.dialog h2,.pop-head) { position:relative; isolation:isolate; overflow:hidden; font:bold 17px/1.25 Consolas,monospace; padding:15px 12px; text-shadow:1px 1px 2px #000,0 0 6px #000; border-bottom:3px solid var(--accent); }
+  &.fire-active::before, &.fire-active :is(.dialog h2,.pop-head)::before {
+    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background:var(--fire) repeat-x center bottom / auto 110px;
+    filter:hue-rotate(-15deg); opacity:.56;
+  }
+  &.fire-active::before {
+    position:fixed; inset:auto 0 0; height:clamp(128px,34vh,288px);
+    background-size:auto 100%; opacity:.92;
+    mask-image:linear-gradient(transparent,#000 22%);
+  }
+  &.fire-active #panes .panel {
+    background:linear-gradient(#323232 0%,#060606bd 46%,#0004);
+    text-shadow:0 1px 3px #000,0 0 4px #000;
+  }
+  &.fire-active .dialog-wrap { background:#0001; }
+  &.fire-active #log .sys { opacity:1; }
+  &.fire-active #log a { color:#a2deff; }
+  & :is(.tb,.dialog button,.popover .pop-btn,.menu-title) { font:bold 14px Consolas,monospace; text-shadow:1px 1px 2px black; }
+  & .dialog legend { background:var(--metal); color:white; padding:2px 8px; font-weight:bold; }
+  & #btn-connect { background:linear-gradient(var(--sel),#151515); border:1px solid var(--accent); }
+  & #panes .panel { background:linear-gradient(#323232,#060606 50%); border-color:#626262; }
+  & :is(#log .who,.node.current .name) { color:var(--accent); }
+  & .node.sel .name { color:white; }
+  & .dialog-wrap { background:#0003; }
+  & .dialog .hint { font-size:13px; }
+  & .dialog select { font:inherit; }
+}
+body[data-theme][data-theme=viosarcade] {
+  --brand:"Vio's Arcade"; --fire:url(icons/purplefire.gif); --accent:#dc9aff; --sel:#692c92;
+}
+
+/* Yotsuba B imageboard palette. */
+body[data-theme=yotsuba] {
+  --face:#d6daf0; --paper:#eef2ff; --text:#000; --edge:#b7c5d9; --rim:#98a8c1;
+  --sel:#54549a; --bar:#b7c5d9; --title:#98a8c1; --cap:#17233b; --button:#f1f1f1;
+  --round:0px; --link:#34345c; --accent:#af0a0f; --warn:#af0a0f; --lift:none; --sink:none;
+  font:13px/1.36 Arial,Helvetica,sans-serif; background:linear-gradient(#d1d5ee,#eef2ff 160px);
+  & :is(#menubar,#toolbar) { background:transparent; border-bottom:1px solid #b7c5d9; }
+  & .menu-title { color:var(--link); }
+  & .menu-title::before { content:"[ "; }
+  & .menu-title::after { content:" ]"; }
+  & :is(.menu-title:hover,.menu.open .menu-title) { color:white; }
+  & #tb-logo::after { content:"/mumble/"; color:#af0a0f; font:bold 20px Tahoma,sans-serif; letter-spacing:-1px; }
+  & .dialog-wrap { background:#eef2ff44; }
+  & :is(.dialog,.popover) { border:1px solid #b7c5d9; box-shadow:2px 2px #b7c5d9; }
+  & .dialog h2 { background:none; color:#af0a0f; font:bold 21px Tahoma,sans-serif; letter-spacing:-1px; text-align:center; margin:0 0 10px; border-bottom:1px solid #b7c5d9; }
+  & :is(.dialog input:not([type]),.dialog select,#chat) { background:white; border-color:#aaa; }
+  & :is(.dialog legend,.dialog label:not(.row)) { font-weight:bold; color:#34345c; }
+  & :is(.dialog button,.tb,.pop-btn) { background:linear-gradient(#fff,#dedede); border:1px solid #999; padding:3px 8px; }
+  & :is(#log .who,.node.user .name) { color:#117743; font-weight:bold; }
+  & #log .line { background:#d6daf0; padding:5px 7px; margin-bottom:4px; border-bottom:1px solid #b7c5d9; }
+  & .node.chan .name { color:#0f0c5d; font-weight:bold; }
+  & .node.sel .name { color:white; }
+  & a:hover { color:#d00; }
+}
 @media (forced-colors:active) {
   body[data-theme] :is(.dialog,.popover,#panes .panel,.menu-items,.dialog h2,.pop-head) {
     background:Canvas; color:CanvasText; border-color:CanvasText; text-shadow:none;

@@ -170,12 +170,20 @@ export function underwater(store) {
 
   function refresh() {
     cancelAnimationFrame(frame);
-    if (document.body.dataset.theme) {
-      document.body.classList.remove('ocean');
-      return stop('desktop theme');
-    }
-    document.body.classList.toggle('ocean',toggle.checked);
+    const theme = document.body.dataset.theme;
+    const fire = theme === 'redchanit' || theme === 'viosarcade';
+    document.body.classList.remove('fire-active');
+    document.body.classList.toggle('ocean', !theme && toggle.checked);
     if (force) force.checked = preference ?? (capable && !slow && !motion.matches && !contrast.matches);
+    if (theme) {
+      canvas?.remove();
+      if (!fire) return;
+      const enabled = toggle.checked && !document.hidden && !contrast.matches &&
+        (!motion.matches || force?.checked);
+      document.body.classList.toggle('fire-active', enabled);
+      status.textContent = enabled ? 'Animated GIF' : !toggle.checked ? 'Off' : 'Animation paused';
+      return;
+    }
     if (!toggle.checked) return stop('off');
     if ((motion.matches && !force?.checked) || contrast.matches) return stop('system display preference');
     if (document.hidden) return stop('tab hidden');

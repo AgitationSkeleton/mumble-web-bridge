@@ -20,16 +20,16 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
   - talk modes: voice activity, push-to-talk and continuous
   - per-user "mute for me" and volume
   - spoken events and your own sent messages, using on-device voices
-  - [16 selectable themes](#themes), including an optional animated underwater background
+  - [19 selectable themes](#themes), including an optional animated underwater background
   - a phone layout
 
 Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
 
 ## Themes
 
-Choose a theme on the **Connect** screen or under **Settings → Appearance**. Your browser remembers your choice. Animated Underwater is the default. Switching to any other theme stops underwater rendering and preserves your animation settings.
+Choose a theme on the **Connect** screen or under **Settings → Appearance**. Your browser remembers your choice. Animated Underwater is the default. Switching themes stops the previous animation. The underwater and fire themes share your animation preferences.
 
-Select a preview to see the full-size screenshot. All 16 previews show the generic client with its default configuration.
+Select a preview to see the full-size screenshot. All 19 previews show the generic client with its default configuration.
 
 | Animated Underwater | Windows 98 Classic |
 | --- | --- |
@@ -63,7 +63,14 @@ Select a preview to see the full-size screenshot. All 16 previews show the gener
 | --- | --- |
 | [![VOTV New preview](docs/themes/votv-new.png)](docs/themes/votv-new.png) | [![TempleOS preview](docs/themes/temple.png)](docs/themes/temple.png) |
 
+| REDchanit | Vio's Arcade | 4chan Yotsuba B |
+| --- | --- | --- |
+| [![REDchanit preview](docs/themes/redchanit.png)](docs/themes/redchanit.png) | [![Vio's Arcade preview](docs/themes/viosarcade.png)](docs/themes/viosarcade.png) | [![Yotsuba B preview](docs/themes/yotsuba.png)](docs/themes/yotsuba.png) |
+
 ### Design credits
+
+- **REDchanit** and **Vio's Arcade** use the original [red fire](https://github.com/AgitationSkeleton/agitationskeleton.github.io/blob/HEAD/images/fire.gif) and [purple fire](https://github.com/AgitationSkeleton/viosarcade/blob/HEAD/images/purplefire.gif) from their respective websites. The previews are still frames. Settings controls animation across the underwater and fire themes.
+- **4chan Yotsuba B** uses the imageboard's light blue reply panels, green names and red headings, recreated with CSS.
 
 - **Animated Underwater** uses this project's WebGL and Canvas renderers and a blue interface inspired by the Mumble desktop client. **DOS** and **Hacker Terminal** are original CSS interpretations of monochrome text displays.
 - **Windows 98 Classic** and **XP Luna Blue, Olive Green and Silver** draw on Microsoft's classic desktop styles. Web UI references include [98.css](https://github.com/jdan/98.css) and [XP.css](https://github.com/botoxparty/XP.css).
