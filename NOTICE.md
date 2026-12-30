@@ -6,28 +6,6 @@
 - **Country IP lists:** downloaded at runtime from ipdeny.com (only when `blockedCountries` is set). They're not included in this repository.
 
 
-## Optional wallpaper and notification sounds
-
-**Bliss** was photographed by [Charles (Chuck) O'Rear](https://news.microsoft.com/es-xl/gracias-windows-xp/) and used by Microsoft as the Windows XP wallpaper.
-
-The following credits identify the original products and studios for the notification clips used on the Vio's Arcade site. The public checkout excludes the audio and wallpaper. The clips were trimmed for playback.
-
-| Sound | Source |
-| --- | --- |
-| AOL | AOL (America Online) |
-| Doom | Doom, id Software |
-| Doom II | Doom II, id Software |
-| Half-Life | Half-Life, Valve |
-| Jedi Knight II | Star Wars Jedi Knight II: Jedi Outcast, Raven Software and LucasArts (commlink_on) |
-| MSN | MSN Messenger, Microsoft |
-| Old Steam | Steam, Valve |
-| Quake | Quake, id Software |
-| Quake II | Quake II, id Software |
-| Quake III | Quake III Arena, id Software |
-| Virtual Magic Kingdom (VMK) | Disney Virtual Magic Kingdom, Disney |
-| Windows XP Balloon | Windows XP Balloon, Microsoft |
-| Windows XP Notify | Windows XP Notify, Microsoft |
-
 ## Theme fonts
 
 - [Share Tech Mono](https://github.com/google/fonts/tree/main/ofl/sharetechmono) by Carrois Type Design, [Orbitron](https://github.com/google/fonts/tree/main/ofl/orbitron) by the Orbitron Project Authors, and [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) by the VT323 Project Authors are bundled from the [reference panel](https://github.com/AgitationSkeleton/stellarium-votv-signalsim-panel). Each is distributed under the SIL Open Font License 1.1. See [Share Tech Mono](public/fonts/sharetechmono-OFL.txt), [Orbitron](public/fonts/orbitron-OFL.txt) and [VT323](public/fonts/vt323-OFL.txt).
