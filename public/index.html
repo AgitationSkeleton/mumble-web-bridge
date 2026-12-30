@@ -7,6 +7,7 @@
 <meta name="description" content="Join this Mumble server from your browser.">
 <link rel="icon" type="image/svg+xml" href="icons/mumble.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -71,6 +72,7 @@
       <input id="nick" maxlength="64" required autocomplete="nickname" spellcheck="false">
     </label>
     <p class="hint">Letters, numbers and <code>- = _ [ ] { } ( ) @ | .</code> only, no spaces.</p>
+    <label>Theme<select data-theme-picker></select></label>
     <p id="connect-msg" class="msg" role="alert"></p>
     <p id="voice-warn" class="msg warn" hidden></p>
     <div class="btns">
@@ -112,9 +114,12 @@
     </fieldset>
     <fieldset>
       <legend>Appearance</legend>
+      <label>Theme<select data-theme-picker></select></label>
+      <div id="water-options">
       <label class="row"><input type="checkbox" id="animated-water" checked aria-describedby="water-state"> Animated underwater background</label>
       <label class="row"><input id="water-force" type="checkbox"> Keep moving even at low FPS or with reduced motion</label>
       <div class="hint" id="water-state"></div>
+      </div>
     </fieldset>
     <div class="btns"><button type="button" data-act="close-settings">Close</button></div>
   </div>

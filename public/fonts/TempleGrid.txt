@@ -1,0 +1,3 @@
+TempleGrid contains the printable ASCII glyphs from the public-domain FreeDOS standard bitmap font used by TempleOS, converted to TrueType outlines. No Cyrillic font data is included.
+https://github.com/cia-foundation/TempleOS/blob/master/Kernel/FontStd.HC
+https://github.com/cia-foundation/TempleOS/blob/master/Doc/Credits.DD

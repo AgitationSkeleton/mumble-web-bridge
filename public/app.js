@@ -23,6 +23,41 @@ const store = {
   set(k, v) { try { localStorage.setItem('mw.' + k, JSON.stringify(v)); } catch {} },
 };
 const settings = { mode: store.get('mode', 'vad'), thr: store.get('thr', -45), vol: store.get('vol', 100) };
+const themes = new Map([
+  ['ocean', 'Animated Underwater'],
+  ['classic', 'Windows 98 Classic'],
+  ['blue', 'Windows XP Luna Blue'],
+  ['olive', 'Windows XP Olive Green'],
+  ['silver', 'Windows XP Silver'],
+  ['embedded', 'Windows XP Embedded'],
+  ['royale', 'Windows XP Royale'],
+  ['royale-dark', 'Windows XP Royale Dark'],
+  ['zune', 'Windows XP Zune'],
+  ['steam', 'Old Steam Green'],
+  ['dos', 'DOS · White on Black'],
+  ['terminal', 'Hacker Terminal · Green on Black'],
+  ['signalsim', 'Signal Simulator'],
+  ['votv-old', 'VOTV Old'],
+  ['votv-new', 'VOTV New'],
+  ['temple', 'TempleOS'],
+]);
+const pickers = document.querySelectorAll('[data-theme-picker]');
+function applyTheme(value) {
+  const theme = themes.has(value) ? value : 'ocean';
+  if (theme === 'ocean') delete document.body.dataset.theme;
+  else document.body.dataset.theme = theme;
+  for (const picker of pickers) picker.value = theme;
+  $('#water-options').hidden = theme !== 'ocean';
+}
+for (const picker of pickers) {
+  for (const [key, label] of themes) picker.add(new Option(label, key));
+  picker.addEventListener('change', () => {
+    applyTheme(picker.value);
+    store.set('theme', picker.value);
+    checkWater();
+  });
+}
+applyTheme(store.get('theme', 'ocean'));
 const checkWater = underwater(store);
 // local-only listening prefs per remote session: {muted, percent}; never sent to the server
 // Saved in this browser so they survive rejoins and reloads: registered users by account id,
@@ -761,7 +796,7 @@ ptt.addEventListener('pointerdown', (e) => { ptt.setPointerCapture?.(e.pointerId
 ptt.addEventListener('pointerup', pttUp);
 ptt.addEventListener('pointercancel', pttUp);
 ptt.addEventListener('contextmenu', (e) => e.preventDefault());
-const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'); };
 document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && settings.mode === 'ptt' && online && !typing()) pttDown(e); });
 document.addEventListener('keyup', (e) => { if (e.code === 'Space' && settings.mode === 'ptt') pttUp(); });
 window.addEventListener('blur', pttUp);

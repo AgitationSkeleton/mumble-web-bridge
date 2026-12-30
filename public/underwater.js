@@ -170,6 +170,10 @@ export function underwater(store) {
 
   function refresh() {
     cancelAnimationFrame(frame);
+    if (document.body.dataset.theme) {
+      document.body.classList.remove('ocean');
+      return stop('desktop theme');
+    }
     document.body.classList.toggle('ocean',toggle.checked);
     if (force) force.checked = preference ?? (capable && !slow && !motion.matches && !contrast.matches);
     if (!toggle.checked) return stop('off');

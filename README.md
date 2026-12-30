@@ -20,10 +20,60 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
   - talk modes: voice activity, push-to-talk and continuous
   - per-user "mute for me" and volume
   - spoken events and your own sent messages, using on-device voices
-  - an optional animated underwater background
+  - [16 selectable themes](#themes), including an optional animated underwater background
   - a phone layout
 
 Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
+
+## Themes
+
+Choose a theme on the **Connect** screen or under **Settings → Appearance**. Your browser remembers your choice. Animated Underwater is the default. Switching to any other theme stops underwater rendering and preserves your animation settings.
+
+Select a preview to see the full-size screenshot. All 16 previews show the generic client with its default configuration.
+
+| Animated Underwater | Windows 98 Classic |
+| --- | --- |
+| [![Animated Underwater preview](docs/themes/ocean.png)](docs/themes/ocean.png) | [![Windows 98 Classic preview](docs/themes/classic.png)](docs/themes/classic.png) |
+
+| Windows XP Luna Blue | Windows XP Olive Green |
+| --- | --- |
+| [![Windows XP Luna Blue preview](docs/themes/blue.png)](docs/themes/blue.png) | [![Windows XP Olive Green preview](docs/themes/olive.png)](docs/themes/olive.png) |
+
+| Windows XP Silver | Windows XP Embedded |
+| --- | --- |
+| [![Windows XP Silver preview](docs/themes/silver.png)](docs/themes/silver.png) | [![Windows XP Embedded preview](docs/themes/embedded.png)](docs/themes/embedded.png) |
+
+| Windows XP Royale | Windows XP Royale Dark |
+| --- | --- |
+| [![Windows XP Royale preview](docs/themes/royale.png)](docs/themes/royale.png) | [![Windows XP Royale Dark preview](docs/themes/royale-dark.png)](docs/themes/royale-dark.png) |
+
+| Windows XP Zune | Old Steam Green |
+| --- | --- |
+| [![Windows XP Zune preview](docs/themes/zune.png)](docs/themes/zune.png) | [![Old Steam Green preview](docs/themes/steam.png)](docs/themes/steam.png) |
+
+| DOS · White on Black | Hacker Terminal · Green on Black |
+| --- | --- |
+| [![DOS · White on Black preview](docs/themes/dos.png)](docs/themes/dos.png) | [![Hacker Terminal · Green on Black preview](docs/themes/terminal.png)](docs/themes/terminal.png) |
+
+| Signal Simulator | VOTV Old |
+| --- | --- |
+| [![Signal Simulator preview](docs/themes/signalsim.png)](docs/themes/signalsim.png) | [![VOTV Old preview](docs/themes/votv-old.png)](docs/themes/votv-old.png) |
+
+| VOTV New | TempleOS |
+| --- | --- |
+| [![VOTV New preview](docs/themes/votv-new.png)](docs/themes/votv-new.png) | [![TempleOS preview](docs/themes/temple.png)](docs/themes/temple.png) |
+
+### Design credits
+
+- **Animated Underwater** uses this project's WebGL and Canvas renderers and a blue interface inspired by the Mumble desktop client. **DOS** and **Hacker Terminal** are original CSS interpretations of monochrome text displays.
+- **Windows 98 Classic** and **XP Luna Blue, Olive Green and Silver** draw on Microsoft's classic desktop styles. Web UI references include [98.css](https://github.com/jdan/98.css) and [XP.css](https://github.com/botoxparty/XP.css).
+- **XP Embedded, Royale, Royale Dark (Noir) and Zune** use the [B00merang Project's Windows XP themes](https://github.com/B00merang-Project/Windows-XP) as visual references. The browser controls are drawn with CSS.
+- **Old Steam Green** follows the 2003-era Valve VGUI palette and controls in [VoxTalk](https://github.com/AgitationSkeleton/voxtalk).
+- **Signal Simulator, VOTV Old and VOTV New** follow the phosphor, monochrome and amber displays in [Stellarium VOTV SignalSim Panel](https://github.com/AgitationSkeleton/stellarium-votv-signalsim-panel). The typefaces are Share Tech Mono, VT323 and Orbitron.
+- **TempleOS** uses printable ASCII outlines converted from the [standard 8×8 font](https://github.com/cia-foundation/TempleOS/blob/master/Kernel/FontStd.HC), credited to FreeDOS in the [TempleOS credits](https://github.com/cia-foundation/TempleOS/blob/master/Doc/Credits.DD).
+
+These are unofficial themes. Fonts are served locally. See [third-party notices](NOTICE.md) for sources and licenses.
+
 
 ## Setup guide
 
@@ -161,7 +211,7 @@ Even with every filter off, browser users can only send **plain text**. HTML, im
 
 ## Skinning
 
-`public/style.css` starts with colour variables, and the page uses no external assets. To use your own background, logo or channel icons, put images in `public/` (any folder; `.png`, `.jpg`, `.webp` or `.svg`), reference them from the CSS or `config.js`, and restart the bridge. It serves only the files it finds at startup.
+`public/style.css` starts with colour variables, `public/themes.css` holds the additional palettes, and the page uses no external assets. To use your own background, logo or channel icons, put images in `public/` (any folder; `.png`, `.jpg`, `.webp` or `.svg`), reference them from the CSS or `config.js`, and restart the bridge. It serves only the files it finds at startup.
 
 ## Privacy
 

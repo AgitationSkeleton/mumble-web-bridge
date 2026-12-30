@@ -4,3 +4,9 @@
 - **Mumble protocol:** message and field numbers follow `Mumble.proto` from the Mumble project (BSD-3-Clause). The encoder and decoder here are an independent implementation.
 - **`ws`:** MIT licence (installed with npm, not vendored).
 - **Country IP lists:** downloaded at runtime from ipdeny.com (only when `blockedCountries` is set). They're not included in this repository.
+
+
+## Theme fonts
+
+- [Share Tech Mono](https://github.com/google/fonts/tree/main/ofl/sharetechmono) by Carrois Type Design, [Orbitron](https://github.com/google/fonts/tree/main/ofl/orbitron) by the Orbitron Project Authors, and [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) by the VT323 Project Authors are bundled from the [reference panel](https://github.com/AgitationSkeleton/stellarium-votv-signalsim-panel). Each is distributed under the SIL Open Font License 1.1. See [Share Tech Mono](public/fonts/sharetechmono-OFL.txt), [Orbitron](public/fonts/orbitron-OFL.txt) and [VT323](public/fonts/vt323-OFL.txt).
+- [TempleGrid](public/fonts/TempleGrid.txt) contains public-domain FreeDOS printable ASCII glyphs converted to TrueType from TempleOS FontStd.HC.
