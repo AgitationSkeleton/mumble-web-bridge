@@ -4,3 +4,4 @@ data/
 ecosystem.config.cjs
 .env
 /public/vox/
+/server/filters/slurs.txt

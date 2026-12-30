@@ -228,7 +228,7 @@ The file reloads within about 3 s of saving. Connected browsers get chat-policy 
 | `textBurst`, `textPerSec`, `voicePacketsPerSec` | `5`, `1`, `120` | Per-session message rate limits. |
 | `statusSource` / `statusOrigins` | `""` / `[]` | Optional public `/status.json` (channels with user names and mute/deafen flags) for website widgets. Set `"gtmurmur:host:port"` to read a [modern-gtmurmur](https://github.com/AgitationSkeleton/modern-gtmurmur) service; it respects that service's public-channel and show-users settings and never includes IPs. Cached for 10 s. List the websites allowed to read it cross-origin. |
 
-The word lists are `server/filters/slurs.txt` and `allow.txt`. The allow list holds ordinary words that contain a listed term, so they aren't blocked. Edit both freely.
+The default moderation terms are bundled in `server/filters/moderation.gz` so they do not appear in ordinary source views. Compression is reversible. To replace the defaults, create an untracked `server/filters/slurs.txt` with one term per line and optional `#` comments. An empty override disables all term matches. Remove the override to restore the defaults. Keep ordinary word exceptions in `server/filters/allow.txt`. Save the bridge config or restart the bridge to reload lists.
 
 Even with every filter off, browser users can only send **plain text**. HTML, images, comments and admin actions from browsers are dropped by the bridge.
 

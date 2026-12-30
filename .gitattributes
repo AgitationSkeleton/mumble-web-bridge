@@ -1,0 +1,2 @@
+server/filters/moderation.gz binary
+server/filters/slurs.txt -diff

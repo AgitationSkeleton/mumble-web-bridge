@@ -132,3 +132,24 @@ test('Silk assets and scoped VOX worker policy', async t => {
   const page = await fetch(url);
   assert.doesNotMatch(page.headers.get('content-security-policy'), /wasm-unsafe-eval|worker-src blob:/);
 });
+test('moderation defaults load and local overrides reload without committing terms', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mw-lists-'));
+  const { rm, copyFile } = await import('node:fs/promises');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'filters');
+  await mkdir(dir);
+  for (const name of ['filters.mjs', 'filters/moderation.gz']) {
+    await copyFile(path.join(PUBLIC, '../server', name), path.join(root, name));
+  }
+  const { pathToFileURL } = await import('node:url');
+  const filter = await import(pathToFileURL(path.join(root, 'filters.mjs')).href);
+  const defaults = filter.loadLists().slurs;
+  assert.ok(defaults > 0);
+  const local = path.join(dir, 'slurs.txt');
+  await writeFile(local, 'notebook # synthetic test term');
+  assert.equal(filter.loadLists().slurs, 1);
+  assert.ok(filter.checkName('N0t3b00k').hit);
+  assert.ok(filter.checkSlurText('a notebook').hit);
+  await rm(local);
+  assert.equal(filter.loadLists().slurs, defaults);
+});
