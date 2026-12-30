@@ -439,7 +439,7 @@ function setTransmit(on) {
   if (on === talking) return;
   talking = on;
   vin?.setTransmitting(on);
-  if (on) speaker.pauseForTalk(); else speaker.resume();   // never speak into an open mic; catch up after
+  if (on) speaker.pauseForTalk(); else speaker.resume();
   $('#tb-meter').classList.toggle('talking', on);
   $('#set-meter').classList.toggle('talking', on);
   $('#tb-ptt').classList.toggle('talking', on);
@@ -808,7 +808,7 @@ $('#vol').value = settings.vol;
 $('#vol').addEventListener('input', () => { settings.vol = Number($('#vol').value); store.set('vol', settings.vol); vout?.setVolume(settings.vol / 100); });
 
 // speech settings
-for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
+for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-pause', 'pauseOnTalk'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
   $(id).checked = !!speaker.prefs[key];
   $(id).addEventListener('change', () => speaker.setPref(key, $(id).checked));
 }

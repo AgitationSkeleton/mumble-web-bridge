@@ -92,7 +92,7 @@ These are unofficial themes. Fonts are served locally. See [third-party notices]
 
 [Silk by Mark James](https://www.famfamfam.com/lab/icons/silk/) is licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/). The icons come from [legacy-icons/famfamfam-silk](https://github.com/legacy-icons/famfamfam-silk).
 
-**Settings → Speech → Voice** defaults to a local device voice.
+**Settings → Speech → Voice** defaults to a local device voice. Speech continues while you transmit unless you enable **Pause speech while I talk**. With that option on, interrupted messages restart when you stop talking.
 
 **SAM (Software Automatic Mouth)** is the 1982 English synthesizer, distinct from Microsoft Sam. It runs locally at 22,050 Hz using [s-macke/SAM](https://github.com/s-macke/SAM/tree/a7b36efac730957b59471a42a45fd779f94d77dd) compiled to WebAssembly. The module loads only on first use. The voice picker also lists local browser voices, with duplicate David and Zira registrations combined by language.
 

@@ -172,3 +172,29 @@ test('SAM worker has isolated WebAssembly permission', async t => {
   assert.match(policy, /'wasm-unsafe-eval'/);
   assert.doesNotMatch(policy, /blob:|'unsafe-eval'/);
 });
+
+test('speech continues during transmission by default and respects live preference changes', () => {
+  const prefs = new Map();
+  const store = { get: (k, fallback) => prefs.get(k) ?? fallback, set: (k, v) => prefs.set(k, v) };
+  const state = { synced:true, generation:1, transmitting:true, chatAllowed:true };
+  const speaker = new Speaker(store, () => state);
+  speaker.api = {cancel() {}};
+  const spoken = [];
+  speaker.playDevice = ev => { spoken.push(ev.text); speaker.current = ev; speaker.busy = true; };
+  speaker.say({kind:'chat', generation:1, text:'First'});
+  speaker.pauseForTalk();
+  assert.equal(speaker.busy, true);
+  assert.deepEqual(spoken, ['First']);
+  speaker.setPref('pauseOnTalk', true);
+  assert.equal(new Speaker(store, () => state).prefs.pauseOnTalk, true);
+  assert.equal(speaker.busy, false);
+  speaker.say({kind:'moved', generation:1, text:'Second'});
+  assert.equal(speaker.queue.length, 2);
+  speaker.setPref('pauseOnTalk', false);
+  assert.deepEqual(spoken, ['First', 'First']);
+  assert.equal(speaker.queue[0].text, 'Second');
+  speaker.cancel();
+  state.deaf = true;
+  speaker.say({kind:'chat', generation:1, text:'Muted'});
+  assert.equal(speaker.busy, false);
+});

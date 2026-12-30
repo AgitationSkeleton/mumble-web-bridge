@@ -47,6 +47,7 @@ export class Speaker {
     this.store = store;
     this.getState = getState;
     this.prefs = {
+      pauseOnTalk: store.get('speechPauseOnTalk', false) === true,
       enabled: store.get('speech', true), chat: store.get('speechChat', true), status: store.get('speechEvents', true),
       privateOptIn: store.get('speechPrivate', false), selfOptIn: store.get('speechSelf', true), voice: store.get('speechVoice', ''), volume: store.get('speechVolume', 80),
     };
@@ -64,8 +65,11 @@ export class Speaker {
   setPref(k, v) {
     if (k === 'voice') { this.cancel(); this.workerVoice()?.release(); this.workerStatus = ''; }
     this.prefs[k] = v;
-    this.store.set({ enabled: 'speech', chat: 'speechChat', status: 'speechEvents', privateOptIn: 'speechPrivate', selfOptIn: 'speechSelf', voice: 'speechVoice', volume: 'speechVolume' }[k], v);
+    this.store.set({ pauseOnTalk: 'speechPauseOnTalk', enabled: 'speech', chat: 'speechChat', status: 'speechEvents', privateOptIn: 'speechPrivate', selfOptIn: 'speechSelf', voice: 'speechVoice', volume: 'speechVolume' }[k], v);
     if (k === 'enabled' && !v) this.cancel();
+    if (k === 'pauseOnTalk' && this.getState().transmitting) {
+      if (v) this.pauseForTalk(); else this.resume();
+    }
   }
   localVoices() {
     // Windows may expose the same voice under separate Desktop and OneCore URIs.
@@ -92,11 +96,15 @@ export class Speaker {
     const v = this.voice();
     return v ? `On-device voice: ${v.name}` : 'No on-device voice found, so events are shown but not spoken.';
   }
-  state() { return { ...this.getState(), enabled: this.prefs.enabled, chat: this.prefs.chat, status: this.prefs.status, privateOptIn: this.prefs.privateOptIn, selfOptIn: this.prefs.selfOptIn }; }
+  state() {
+    const live = this.getState();
+    // Only expose transmission as a speech blocker when the user opts in.
+    return { ...live, transmitting: live.transmitting && this.prefs.pauseOnTalk,
+      enabled: this.prefs.enabled, chat: this.prefs.chat, status: this.prefs.status, privateOptIn: this.prefs.privateOptIn, selfOptIn: this.prefs.selfOptIn };
+  }
 
   // event: {kind, generation, text, self?, muted?, private?}
-  // Events that arrive while you're transmitting are queued (not dropped) and spoken once you
-  // stop, so speech never plays into an open mic but your own sent messages still get read.
+  // Keep eligible messages queued even when playback is paused.
   say(event) {
     if ((!this.api && !this.workerVoice()) || !maySpeak(event, { ...this.state(), transmitting: false })) return;
     const text = speechText(event.text);
@@ -119,8 +127,11 @@ export class Speaker {
     if (this.busy || !this.queue.length) return;
     if (this.state().transmitting) return;   // resumed by resume() when transmission ends
     const ev = this.queue.shift();
-    if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, { ...this.state(), transmitting: false })) return this.next();
+    if (Date.now() - ev.at > EXPIRE_MS || !maySpeak(ev, this.state())) return this.next();
     if (this.workerVoice()) return this.playWorker(ev);
+    this.playDevice(ev);
+  }
+  playDevice(ev) {
     const voice = this.voice();
     if (!voice) { this.queue.length = 0; return; }
     const u = new SpeechSynthesisUtterance(ev.text);
@@ -157,22 +168,16 @@ export class Speaker {
     });
   }
   test() {
-    if (this.workerVoice()) {
-      if (this.state().deaf || this.state().transmitting) return;
-      this.cancel();
-      return this.playWorker({test:true, text:'Attention. This is how chat will sound.'});
-    }
-    if (!this.api) return;
-    const v = this.voice(); if (!v) return;
-    this.api.cancel();
-    const u = new SpeechSynthesisUtterance('This is how chat will sound.');
-    u.voice = v; u.lang = v.lang; u.volume = Math.min(1, this.prefs.volume / 100);
-    this.api.speak(u);
+    const state = this.state();
+    if (state.deaf || state.transmitting) return;
+    this.cancel();
+    if (this.workerVoice()) return this.playWorker({test:true, text:'Attention. This is how chat will sound.'});
+    if (this.api) this.playDevice({test:true, text:'This is how chat will sound.'});
   }
-  // transmission started: stop the current utterance but keep it (and the queue) for later
   pauseForTalk() {
-    if (!this.busy) return;
-    if (this.current && !this.current.test) this.queue.unshift(this.current);
+    if (!this.prefs.pauseOnTalk || !this.busy) return;
+    // A late cancellation callback must not finish the restarted utterance.
+    if (this.current && !this.current.test) this.queue.unshift({ ...this.current });
     this.current = null;
     this.stopWorker();
     clearTimeout(this.timer);
