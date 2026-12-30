@@ -8,7 +8,7 @@ import path from 'node:path';
 import { scanAssets, serveAssets } from '../server/static-assets.mjs';
 import { Speaker, localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
 import { RangeSet, subjectKey, parseCidr } from '../server/iprange.mjs';
-import { parseClientVoice, buildVoice, decode, MSG_NAME } from '../public/proto.js';
+import { parseClientVoice, buildVoice, encode, decode, MSG_NAME } from '../public/proto.js';
 import { findUrl, checkName, htmlToText } from '../server/filters.mjs';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -197,4 +197,14 @@ test('speech continues during transmission by default and respects live preferen
   state.deaf = true;
   speaker.say({kind:'chat', generation:1, text:'Muted'});
   assert.equal(speaker.busy, false);
+});
+
+test('private messages and profile blobs use native Mumble field numbers', () => {
+  assert.deepEqual([...encode('TextMessage', { session: [7], message: 'A' })], [16, 7, 42, 1, 65]);
+  assert.deepEqual([...encode('RequestBlob', { session_texture: [7], session_comment: [7] })], [8, 7, 16, 7]);
+  const state = decode('UserState', Uint8Array.of(8, 7, 90, 1, 42, 114, 1, 65, 138, 1, 1, 99));
+  assert.equal(state.session, 7);
+  assert.equal(state.comment, 'A');
+  assert.deepEqual([...state.texture], [42]);
+  assert.deepEqual([...state.texture_hash], [99]);
 });

@@ -187,6 +187,7 @@ function connect(nick) {
   sock.binaryType = 'arraybuffer';
   ws = sock;
   sock.onmessage = (e) => {
+    if (ws !== sock) return;
     if (typeof e.data === 'string') return onControl(JSON.parse(e.data), nick);
     const b = new Uint8Array(e.data);
     if (b.length < 6) return;
@@ -232,8 +233,8 @@ function onControl(m, nick) {
   } else if (m.t === 'sent') {
     const line = pendingEcho.shift();
     if (line) {
-      addLine(line);
-      speak('chat', `You said ${line.lastChild?.textContent || ''}`, { self: true });
+      addLine(line.wrap);
+      speak('chat', 'You said ' + line.text, { self: true, private: line.private });
     }
   } else if (m.t === 'closed') {
     if (!synced && !lastReject) lastReject = m.reason === 'refused'
@@ -256,6 +257,8 @@ function goOffline(silent) {
   vout?.close();
   if (was && !silent) sys('Disconnected from server.');
   closePopover();
+  closeUserDialog();
+  pendingEcho.length = 0;
   for (const u of users.values()) u.talkUntil = 0;
   updateUi();
 }
@@ -318,6 +321,7 @@ function onMessage(type, p) {
         vout?.drop(m.session);
         if (popTarget === m.session) closePopover();
       }
+      if (u && dialogUser === u) closeUserDialog();
       users.delete(m.session); renderTree();
       break;
     }
@@ -354,6 +358,7 @@ function onUserState(m) {
   for (const [k, key] of [['name', 'name'], ['channel_id', 'channel'], ['mute', 'mute'], ['deaf', 'deaf'], ['suppress', 'suppress'], ['self_mute', 'selfMute'], ['self_deaf', 'selfDeaf'], ['user_id', 'userId'], ['priority_speaker', 'priority'], ['recording', 'recording']]) {
     if (m[k] !== undefined) u[key] = m[k];
   }
+  if (m.comment !== undefined || m.texture !== undefined || m.comment_hash !== undefined || m.texture_hash !== undefined) updateProfile(u, m);
   users.set(u.session, u);
   if (synced) {
     const chan = channels.get(u.channel);
@@ -593,10 +598,12 @@ function placePopover(x, y) {
   popOpenedAt = performance.now();
 }
 function showPopSection(kind) {
+  $('#pop-profile').hidden = kind === 'chan';
+  $('#pop-message').hidden = kind !== 'user';
   $('#pop-local').hidden = kind !== 'user';
   $('#pop-selfbox').hidden = kind !== 'self';
   $('#pop-chanbox').hidden = kind !== 'chan';
-  $('#pop-tag').textContent = kind === 'user' ? 'Only for you' : kind === 'self' ? 'You' : 'Channel';
+  $('#pop-tag').textContent = kind === 'user' ? 'User' : kind === 'self' ? 'You' : 'Channel';
 }
 function openPopover(session, x, y) {
   const u = users.get(session);
@@ -684,22 +691,115 @@ tree.addEventListener('keydown', (e) => {
   if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { if (openForSelected()) e.preventDefault(); }
 });
 
+// Bind the dialog to the original user object, even if a session number is reused.
+const userDialog = $('#user-dialog');
+let dialogUser = null, profileTimer;
+function clearUserDialog() {
+  clearTimeout(profileTimer);
+  dialogUser = null;
+  $('#private-text').value = '';
+  $('#private-error').textContent = '';
+  $('#user-comment').replaceChildren();
+  $('#user-avatar').removeAttribute('src');
+}
+function closeUserDialog() {
+  userDialog.close();
+  clearUserDialog();
+}
+userDialog.addEventListener('cancel', clearUserDialog);
+$('#user-close').onclick = closeUserDialog;
+function showUser(messaging) {
+  const u = users.get(popTarget);
+  if (!u || !synced || popGen !== generation || popKind === 'chan' || (messaging && (!popValid() || !policy.text))) return;
+  closePopover(true);
+  dialogUser = u;
+  $('#user-title').textContent = messaging ? 'Private message to ' + u.name : u.name;
+  $('#private-form').hidden = $('#private-send').hidden = !messaging;
+  $('#user-profile').hidden = messaging;
+  $('#user-close').textContent = messaging ? 'Cancel' : 'Close';
+  if (messaging) {
+    $('#private-text').maxLength = msgLimit;
+  } else {
+    renderProfile(u);
+    const request = {};
+    if (u.needsComment) request.session_comment = [u.session];
+    if (u.needsAvatar) request.session_texture = [u.session];
+    if (Object.keys(request).length) {
+      send('RequestBlob', request);
+      profileTimer = setTimeout(() => renderProfile(u, true), 8000);
+    }
+  }
+  userDialog.showModal();
+  $(messaging ? '#private-text' : '#user-close').focus();
+}
+function updateProfile(u, m) {
+  if (m.comment_hash !== undefined) {
+    u.needsComment = !!m.comment_hash.length;
+    u.comment = '';
+  }
+  if (m.texture_hash !== undefined) {
+    u.needsAvatar = !!m.texture_hash.length;
+    u.texture = null;
+  }
+  if (m.comment !== undefined) { u.comment = m.comment; u.needsComment = false; }
+  if (m.texture !== undefined) { u.texture = m.texture; u.needsAvatar = false; }
+  if (u === dialogUser && !$('#user-profile').hidden) renderProfile(u);
+}
+function renderProfile(u, expired = false) {
+  const img = $('#user-avatar'), status = $('#avatar-status');
+  const wait = expired ? 'Unavailable. Reopen to retry.' : 'Loading...';
+  $('#user-comment').replaceChildren(u.comment ? sanitize(u.comment) : u.needsComment ? 'Comment: ' + wait : 'No comment.');
+  img.hidden = true;
+  status.textContent = u.needsAvatar ? 'Avatar: ' + wait : 'No avatar.';
+  const bytes = u.texture;
+  if (!bytes?.length) return;
+  status.textContent = 'Avatar unavailable.';
+  if (bytes.length > 1024 * 1024) return;
+  const head = String.fromCharCode(...bytes.subarray(0, 12));
+  const type = head.startsWith('\x89PNG') ? 'png' : head.startsWith('\xff\xd8\xff') ? 'jpeg'
+    : head.startsWith('GIF8') ? 'gif' : head.startsWith('RIFF') && head.endsWith('WEBP') ? 'webp'
+    : head.startsWith('BM') ? 'bmp' : null;
+  if (!type) return;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  img.onload = () => {
+    if (dialogUser === u && u.texture === bytes) { img.hidden = false; status.textContent = ''; }
+  };
+  img.src = 'data:image/' + type + ';base64,' + btoa(binary);
+}
+$('#pop-profile').onclick = () => showUser(false);
+$('#pop-message').onclick = () => showUser(true);
+$('#private-form').onsubmit = (e) => {
+  e.preventDefault();
+  const u = dialogUser;
+  if (!u || users.get(u.session) !== u || u.session === me || $('#private-form').hidden) return;
+  if (sendChat($('#private-text'), u)) closeUserDialog();
+};
+
 // ---------- chat ----------
 $('#chatform').addEventListener('submit', (e) => {
   e.preventDefault();
-  const input = $('#chat');
-  const text = input.value.trim();
-  if (!text || !online || !synced) return;
-  const html = policy.links ? linkify(text) : escapeHtml(text);
-  if (html.length > msgLimit) { err('Message too long.'); return; }
-  const u = users.get(me);
-  send('TextMessage', { channel_id: [u ? u.channel : 0], message: html });
-  const wrap = document.createElement('span');
-  const who = document.createElement('span'); who.className = 'who'; who.textContent = (u ? u.name : 'You') + ': ';
-  wrap.append(who, sanitize(html));
-  pendingEcho.push(wrap);
-  input.value = '';
+  sendChat($('#chat'));
 });
+function sendChat(input, recipient = null) {
+  const text = input.value.trim();
+  if (!text || !online || !synced || !policy.text || ws?.readyState !== 1) return;
+  const html = policy.links ? linkify(text) : escapeHtml(text);
+  if (html.length > msgLimit) {
+    if (recipient) $('#private-error').textContent = 'Message too long.';
+    else err('Message too long.');
+    return;
+  }
+  const u = users.get(me);
+  const target = recipient ? { session: [recipient.session] } : { channel_id: [u ? u.channel : 0] };
+  send('TextMessage', { ...target, message: html });
+  const wrap = document.createElement('span');
+  const who = document.createElement('span'); who.className = 'who'; who.textContent = recipient ? 'You to ' + recipient.name + ' (private): ' : (u ? u.name : 'You') + ': ';
+  wrap.append(who, sanitize(html));
+  pendingEcho.push({ wrap, text, private: !!recipient });
+  input.value = '';
+  return true;
+}
 
 // ---------- UI state ----------
 function updateUi() {
@@ -721,6 +821,8 @@ function updateUi() {
   if (!pop.hidden && popKind === 'self') updateSelfButtons();
   const chat = $('#chat');
   chat.disabled = !ok || !policy.text;
+  $('#pop-message').disabled = $('#private-send').disabled = chat.disabled;
+  if (dialogUser && !$('#private-form').hidden) $('#private-error').textContent = policy.text ? '' : 'Text chat is disabled.';
   chat.placeholder = !ok ? 'Not connected'
     : !policy.text ? 'Text chat is turned off for web users'
     : `Type message to channel '${chan ? chan.name : ''}' here`;

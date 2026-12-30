@@ -25,6 +25,12 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
 
 Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
 
+## Private messages and profiles
+
+Right-click a user in the channel tree or select them and press Shift+F10. **Send private message** opens a separate composer addressed to that user. Enter sends and Escape cancels. Channel drafts stay separate. Messages use Mumble's session routing and are subject to server permissions and bridge filters. They are not end-to-end encrypted.
+
+**View comment and avatar** opens the user's Mumble profile, including your own. The client requests missing profile data on demand and sanitizes formatted comments. It supports PNG, JPEG, GIF, WebP and BMP avatars up to 1 MiB.
+
 ## Themes
 
 Choose a theme on the **Connect** screen or under **Settings → Appearance**. Your browser remembers your choice. Animated Underwater is the default. Switching themes stops the previous animation. The underwater and fire themes share your animation preferences.
