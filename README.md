@@ -27,7 +27,7 @@ Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera an
 
 ## Private messages and profiles
 
-Right-click a user in the channel tree or select them and press Shift+F10. **Send private message** opens a separate composer addressed to that user. Enter sends and Escape cancels. Channel drafts stay separate. Messages use Mumble's session routing and are subject to server permissions and bridge filters. They are not end-to-end encrypted.
+When private messaging is enabled, right-click a user in the channel tree or select them and press Shift+F10. **Send private message** opens a separate composer addressed to that user. Enter sends and Escape cancels. Channel drafts stay separate. Messages use Mumble's session routing and are subject to server permissions and bridge filters. They are not end-to-end encrypted.
 
 **View comment and avatar** opens the user's Mumble profile, including your own. The client requests missing profile data on demand and sanitizes formatted comments. It supports PNG, JPEG, GIF, WebP and BMP avatars up to 1 MiB.
 
@@ -89,6 +89,8 @@ These are unofficial themes. Fonts are served locally. See [third-party notices]
 
 
 ## Silk icons and local speech
+
+**Settings > Appearance > Silk menu and toolbar icons** is on by default and saved independently of the channel and user icons. The [FamFamFam Silk icons](https://github.com/legacy-icons/famfamfam-silk) are by Mark James, licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
 
 **Settings → Appearance → Silk channel and user icons** is on by default. Channels use a transmitter. Speaking and muted states take precedence over account icons. The account marker is informational only. SuperUser (ID 0) is identified automatically. To label additional admins, set `adminUserIds` in `public/config.js` to their numeric registered Mumble IDs. The normal roster does not provide admin group membership. This list is visible to browsers and grants no permissions.
 
@@ -224,6 +226,7 @@ The file reloads within about 3 s of saving. Connected browsers get chat-policy 
 | `murmur` | `127.0.0.1:64738` | Murmur address. |
 | `murmurCertSha256` | `""` | Optional certificate pin. |
 | `perUserAddresses` | `false` | See step 7. |
+| `allowPrivateMessages` | `true` | Set to false in data/config.json to block sending and receiving user-to-user messages through the bridge. Channel chat, server notices and profile viewing remain available. Changes apply to connected clients on reload. |
 | `allowTextMessages` | `true` | `false` stops browser users sending chat. They can still read. |
 | `filters.nicknameSlurs` | `false` | Strict slur filter for nicknames. It catches look-alike letters, leetspeak, separators, stretched letters and reversed text. |
 | `filters.nicknameLinks` | `true` | Rejects nicknames that look like web addresses. |

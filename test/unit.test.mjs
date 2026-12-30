@@ -9,7 +9,7 @@ import { scanAssets, serveAssets } from '../server/static-assets.mjs';
 import { Speaker, localVoice, maySpeak, speakerGain, speechText } from '../public/listening.js';
 import { RangeSet, subjectKey, parseCidr } from '../server/iprange.mjs';
 import { parseClientVoice, buildVoice, encode, decode, MSG_NAME } from '../public/proto.js';
-import { findUrl, checkName, htmlToText } from '../server/filters.mjs';
+import { findUrl, checkName, htmlToText, privateMessageBlocked } from '../server/filters.mjs';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 
@@ -197,6 +197,15 @@ test('speech continues during transmission by default and respects live preferen
   state.deaf = true;
   speaker.say({kind:'chat', generation:1, text:'Muted'});
   assert.equal(speaker.busy, false);
+});
+
+test('private-message policy covers both directions and preserves channel chat and notices', () => {
+  assert.equal(privateMessageBlocked({ session: [1] }), true);
+  assert.equal(privateMessageBlocked({ session: [1], channel_id: [2], actor: 0 }), true);
+  assert.equal(privateMessageBlocked({ session: [1], actor: 2 }, true), true);
+  assert.equal(privateMessageBlocked({ session: [1] }, true), false);
+  assert.equal(privateMessageBlocked({ channel_id: [0], actor: 2 }, true), false);
+  assert.equal(privateMessageBlocked({ tree_id: [0] }), false);
 });
 
 test('private messages and profile blobs use native Mumble field numbers', () => {

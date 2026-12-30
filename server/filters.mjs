@@ -260,4 +260,10 @@ export function htmlToText(html) {
     })
     .trim();
 }
+// Reject mixed session/channel targets too. Client-supplied actors are untrusted.
+// Murmur can address server notices directly without a user actor.
+export function privateMessageBlocked(message, fromServer = false) {
+  return !!message.session?.length && (!fromServer || !!message.actor);
+}
+
 export function escapeHtml(s) { return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).replace(/\n/g, '<br>'); }

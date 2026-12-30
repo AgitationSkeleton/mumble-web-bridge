@@ -207,7 +207,7 @@ function connect(nick) {
   sock.onerror = () => {};
 }
 let lastReject = '', lastQueuePos = 0;
-let policy = { text: true, links: true };   // sent by the bridge
+let policy = { text: true, links: true, privateMessages: false };   // sent by the bridge
 const pendingEcho = [];                     // own chat lines waiting for the bridge's ok
 
 function onControl(m, nick) {
@@ -225,7 +225,11 @@ function onControl(m, nick) {
     online = true;
     updateUi();
   } else if (m.t === 'policy') {
-    policy = { text: !!m.text, links: !!m.links };
+    policy = { text: !!m.text, links: !!m.links, privateMessages: m.privateMessages === true };
+    if (!policy.privateMessages && dialogUser && !$('#private-form').hidden) {
+      closeUserDialog();
+      sys('Private messages have been disabled.');
+    }
     updateUi();
   } else if (m.t === 'blocked') {
     if (m.msg) pendingEcho.shift();
@@ -484,6 +488,17 @@ function joinChannel(id) {
 
 // ---------- tree ----------
 const tree = $('#tree');
+const toolbarIcons = $('#silk-toolbar');
+toolbarIcons.checked = store.get('silkToolbar', true) !== false;
+function updateToolbarIcons() {
+  document.body.classList.toggle('silk-toolbar', toolbarIcons.checked);
+}
+toolbarIcons.addEventListener('change', () => {
+  store.set('silkToolbar', toolbarIcons.checked);
+  updateToolbarIcons();
+});
+updateToolbarIcons();
+
 const silk = $('#silk-icons');
 silk.checked = store.get('silkIcons', true) !== false;
 silk.addEventListener('change', () => {
@@ -599,7 +614,7 @@ function placePopover(x, y) {
 }
 function showPopSection(kind) {
   $('#pop-profile').hidden = kind === 'chan';
-  $('#pop-message').hidden = kind !== 'user';
+  $('#pop-message').hidden = kind !== 'user' || !policy.privateMessages;
   $('#pop-local').hidden = kind !== 'user';
   $('#pop-selfbox').hidden = kind !== 'self';
   $('#pop-chanbox').hidden = kind !== 'chan';
@@ -710,7 +725,7 @@ userDialog.addEventListener('cancel', clearUserDialog);
 $('#user-close').onclick = closeUserDialog;
 function showUser(messaging) {
   const u = users.get(popTarget);
-  if (!u || !synced || popGen !== generation || popKind === 'chan' || (messaging && (!popValid() || !policy.text))) return;
+  if (!u || !synced || popGen !== generation || popKind === 'chan' || (messaging && (!popValid() || !policy.text || !policy.privateMessages))) return;
   closePopover(true);
   dialogUser = u;
   $('#user-title').textContent = messaging ? 'Private message to ' + u.name : u.name;
@@ -782,6 +797,7 @@ $('#chatform').addEventListener('submit', (e) => {
   sendChat($('#chat'));
 });
 function sendChat(input, recipient = null) {
+  if (recipient && !policy.privateMessages) return;
   const text = input.value.trim();
   if (!text || !online || !synced || !policy.text || ws?.readyState !== 1) return;
   const html = policy.links ? linkify(text) : escapeHtml(text);
@@ -821,6 +837,8 @@ function updateUi() {
   if (!pop.hidden && popKind === 'self') updateSelfButtons();
   const chat = $('#chat');
   chat.disabled = !ok || !policy.text;
+  $('#pop-message').hidden = popKind !== 'user' || !policy.privateMessages;
+  $('#sp-private').closest('label').hidden = online && !policy.privateMessages;
   $('#pop-message').disabled = $('#private-send').disabled = chat.disabled;
   if (dialogUser && !$('#private-form').hidden) $('#private-error').textContent = policy.text ? '' : 'Text chat is disabled.';
   chat.placeholder = !ok ? 'Not connected'

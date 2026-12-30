@@ -28,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { MSG, decode, encode, frame, parseClientVoice, buildVoice } from '../public/proto.js';
-import { checkName, checkSlurText, findUrl, htmlToText, escapeHtml, loadLists } from './filters.mjs';
+import { checkName, checkSlurText, findUrl, htmlToText, escapeHtml, loadLists, privateMessageBlocked } from './filters.mjs';
 import { RangeSet, normIp, subjectKey } from './iprange.mjs';
 import { scanAssets, serveAssets } from './static-assets.mjs';
 
@@ -68,6 +68,7 @@ const DEFAULTS = {
   murmurCertSha256: '',           // optional pin, e.g. "AB:CD:..." (see README)
   perUserAddresses: false,
   allowTextMessages: true,
+  allowPrivateMessages: true,
   filters: { nicknameSlurs: false, nicknameLinks: true, messageLinks: true, messageSlurs: false },   // strict link blocking on by default
   logJoins: true,
   logBlocked: true,
@@ -243,7 +244,7 @@ function pruneTimes(arr, now) {
 }
 
 function sendCtl(s, obj) { if (s.ws.readyState === 1) s.ws.send(JSON.stringify(obj)); }
-function sendPolicy(s) { sendCtl(s, { t: 'policy', text: !!cfg.allowTextMessages, links: !cfg.filters.messageLinks }); }
+function sendPolicy(s) { sendCtl(s, { t: 'policy', text: !!cfg.allowTextMessages, privateMessages: cfg.allowPrivateMessages === true, links: !cfg.filters.messageLinks }); }
 
 function release(s) {
   if (s.released) return;
@@ -333,6 +334,11 @@ function startBridge(s) {
       const type = fr.readUInt16BE(0);
       if (type === MSG.UDPTunnel && s.ws.bufferedAmount > 512 * 1024) continue;   // drop voice, not latency
       if (s.ws.bufferedAmount > 16 * 1024 * 1024) { sock.destroy(); return; }       // browser not reading at all
+      if (type === MSG.TextMessage && cfg.allowPrivateMessages !== true) {
+        try {
+          if (privateMessageBlocked(decode('TextMessage', fr.subarray(6)), true)) continue;
+        } catch { continue; }
+      }
       s.ws.send(Buffer.from(fr), { binary: true });
     }
   });
@@ -447,6 +453,9 @@ function onClientMessage(s, data, isBinary) {
       if (!cfg.allowTextMessages) return block(s, 'text-disabled', 'Text chat is turned off for web users.', {});
       if (!bucket(s, '_text', cfg.textBurst, cfg.textPerSec)) return sendCtl(s, { t: 'blocked', reason: "You're sending messages too fast.", msg: true });
       if (!dec('TextMessage')) return;
+      if (cfg.allowPrivateMessages !== true && privateMessageBlocked(m)) {
+        return block(s, 'private-disabled', 'Private messages are disabled on this web client.', {});
+      }
       const text = htmlToText(String(m.message || '').slice(0, 20000)).slice(0, 5000);
       if (!text) return sendCtl(s, { t: 'blocked', reason: 'Empty message.', msg: true });
       if (cfg.filters.messageLinks) {

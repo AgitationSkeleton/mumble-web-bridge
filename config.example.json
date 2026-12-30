@@ -3,6 +3,7 @@
   "murmurCertSha256": "",
   "perUserAddresses": false,
   "allowTextMessages": true,
+  "allowPrivateMessages": true,
   "filters": {
     "nicknameSlurs": false,
     "nicknameLinks": true,

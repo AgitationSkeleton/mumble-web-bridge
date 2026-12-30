@@ -222,6 +222,28 @@ body.ocean:has(#water) { background-image: none; background-color: #042649; }
 #popover { max-height: calc(100vh - 16px); overflow: auto; }
 #pop-profile { margin-bottom: 8px; }
 
+/* Decorative icons keep button labels and keyboard shortcuts intact. */
+.silk-toolbar :is(#menubar .menu-title, #toolbar .tb)::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+  background: var(--silk-icon) center / contain no-repeat;
+}
+#menubar .menu:nth-child(1) { --silk-icon: url(icons/silk/server.png); }
+#menubar .menu:nth-child(2) { --silk-icon: url(icons/silk/user.png); }
+#menubar .menu:nth-child(3) { --silk-icon: url(icons/silk/wrench.png); }
+#menubar .menu:nth-child(4) { --silk-icon: url(icons/silk/help.png); }
+#tb-mute { --silk-icon: url(icons/silk/sound_mute.png); }
+#tb-mute.on { --silk-icon: url(icons/silk/sound.png); }
+#tb-deaf { --silk-icon: url(icons/silk/sound_delete.png); }
+#tb-deaf.on { --silk-icon: url(icons/silk/sound_add.png); }
+#tb-ptt { --silk-icon: url(icons/silk/user_comment.png); }
+#tb-join { --silk-icon: url(icons/silk/door_in.png); }
+#tb-listen { --silk-icon: url(icons/silk/control_equalizer_blue.png); }
+
 /* ---- local listening popover ---- */
 .popover {
   position: fixed; z-index: 40; width: 230px; padding: 8px 10px 10px;
