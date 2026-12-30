@@ -96,6 +96,28 @@ Under **Settings > Appearance**, choose any Windows XP theme to enable Bliss and
 
 For self-hosting, put notification WAV files under `public/sounds/` and map filenames without extensions to display names in `SITE.messageSounds` in `public/config.js`. To enable the wallpaper option, supply `public/bliss.jpg` and set `SITE.bliss` to true. Reload the bridge config after adding files.
 
+### Wallpaper and sound credits
+
+**Bliss** was photographed by [Charles (Chuck) O'Rear](https://news.microsoft.com/es-xl/gracias-windows-xp/) and used by Microsoft as the Windows XP wallpaper.
+
+The following credits identify the original products and studios for the notification clips used on the Vio's Arcade site. The public checkout excludes the audio and wallpaper. The clips were trimmed for playback.
+
+| Sound | Source |
+| --- | --- |
+| AOL | AOL (America Online) |
+| Doom | Doom, id Software |
+| Doom II | Doom II, id Software |
+| Half-Life | Half-Life, Valve |
+| Jedi Knight II | Star Wars Jedi Knight II: Jedi Outcast, Raven Software and LucasArts (commlink_on) |
+| MSN | MSN Messenger, Microsoft |
+| Old Steam | Steam, Valve |
+| Quake | Quake, id Software |
+| Quake II | Quake II, id Software |
+| Quake III | Quake III Arena, id Software |
+| Virtual Magic Kingdom (VMK) | Disney Virtual Magic Kingdom, Disney |
+| Windows XP Balloon | Windows XP Balloon, Microsoft |
+| Windows XP Notify | Windows XP Notify, Microsoft |
+
 ## Silk icons and local speech
 
 **Settings > Appearance > Silk menu and toolbar icons** is on by default and saved independently of the channel and user icons. The [FamFamFam Silk icons](https://github.com/legacy-icons/famfamfam-silk) are by Mark James, licensed under [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
