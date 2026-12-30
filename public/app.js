@@ -25,8 +25,32 @@ const store = {
 const settings = { mode: store.get('mode', 'vad'), thr: store.get('thr', -45), vol: store.get('vol', 100) };
 const checkWater = underwater(store);
 // local-only listening prefs per remote session: {muted, percent}; never sent to the server
-const localPrefs = new Map();
-const prefOf = (session) => localPrefs.get(session) || { muted: false, percent: 100 };
+// Saved in this browser so they survive rejoins and reloads: registered users by account id,
+// guests by nickname (case-insensitive). Capped to the most recently changed entries.
+const PREF_LIMIT = 300;
+const savedPrefs = (() => { const v = store.get('userPrefs', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
+function prefKey(session) {
+  const u = users.get(session);
+  if (!u) return null;
+  if (Number.isSafeInteger(u.userId) && u.userId >= 0) return 'id:' + u.userId;
+  return u.name ? 'name:' + u.name.toLowerCase() : null;
+}
+function prefOf(session) {
+  const k = prefKey(session);
+  const p = k && Object.prototype.hasOwnProperty.call(savedPrefs, k) ? savedPrefs[k] : null;
+  return p && typeof p === 'object'
+    ? { muted: p.muted === true, percent: Number.isFinite(p.percent) ? Math.min(200, Math.max(0, p.percent)) : 100 }
+    : { muted: false, percent: 100 };
+}
+function savePref(session, lp) {
+  const k = prefKey(session);
+  if (!k) return;
+  delete savedPrefs[k];
+  if (lp.muted || lp.percent !== 100) savedPrefs[k] = { muted: lp.muted, percent: lp.percent, t: Date.now() };
+  const keys = Object.keys(savedPrefs);
+  if (keys.length > PREF_LIMIT) keys.sort((a, b) => (savedPrefs[a].t || 0) - (savedPrefs[b].t || 0)).slice(0, keys.length - PREF_LIMIT).forEach((x) => delete savedPrefs[x]);
+  store.set('userPrefs', savedPrefs);
+}
 let generation = 0;               // bumps on every connection so stale speech never plays
 const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }));
 const speak = (kind, text, extra = {}) => speaker.say({ kind, text, generation, ...extra });
@@ -116,7 +140,7 @@ function connect(nick) {
   renderTree();
   sys('Welcome to Mumble.');
   sys(`Connecting to server ${SITE.serverLabel}.`);
-  generation++; speaker.cancel(); localPrefs.clear();
+  generation++; speaker.cancel();
   setStatus('Connecting…');
   const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
   const sock = new WebSocket(url);
@@ -252,7 +276,6 @@ function onMessage(type, p) {
           speak(kicked ? (m.ban ? 'banned' : 'kicked') : 'left', `${u.name} ${kicked ? (m.ban ? 'was banned' : 'was kicked') : 'left'}`);
         }
         vout?.drop(m.session);
-        localPrefs.delete(m.session);
         if (popTarget === m.session) closePopover();
       }
       users.delete(m.session); renderTree();
@@ -547,7 +570,7 @@ function applyPref(change) {
   if (!popValid()) return closePopover();
   const lp = { ...prefOf(popTarget), ...change };
   lp.percent = Math.min(200, Math.max(0, Math.round(lp.percent / 5) * 5));
-  if (!lp.muted && lp.percent === 100) localPrefs.delete(popTarget); else localPrefs.set(popTarget, lp);
+  savePref(popTarget, lp);
   vout?.setUserGain(popTarget, speakerGain(lp.percent, lp.muted));
   updatePopLabels();
   renderTree();
