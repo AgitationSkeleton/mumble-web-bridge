@@ -9,8 +9,13 @@ export function speakerGain(percent, muted) {
   return Number.isFinite(percent) ? Math.min(200, Math.max(0, percent)) / 100 : 1;
 }
 
-export function localVoice(voices, language = 'en', preferredURI) {
-  const local = voices.filter((v) => v.localService === true);
+// Firefox (and forks like Pale Moon) only ever expose OS speech engines, never network
+// voices, but Linux speech-dispatcher voices may not be flagged localService; trust them there.
+export const GECKO = typeof navigator !== 'undefined' && /(Firefox|Goanna)\//.test(navigator.userAgent || '');
+export const isLocalVoice = (v, trustAll = GECKO) => v.localService === true || trustAll;
+
+export function localVoice(voices, language = 'en', preferredURI, trustAll = GECKO) {
+  const local = voices.filter((v) => isLocalVoice(v, trustAll));
   const lang = String(language).toLowerCase().split('-')[0];
   return local.find((v) => preferredURI && v.voiceURI === preferredURI)
       ?? local.find((v) => v.default)
@@ -136,7 +141,7 @@ export class Speaker {
     // Windows may expose the same voice under separate Desktop and OneCore URIs.
     const unique = new Map();
     for (const v of this.voices) {
-      if (v.localService !== true) continue;
+      if (!isLocalVoice(v)) continue;
       const name = v.name.trim().toLowerCase();
       const ms = name.match(/^(?:microsoft\s+)?(david|zira)\b/);
       const key = (ms ? ms[1] : name) + ':' + v.lang.toLowerCase().replaceAll('_', '-');
@@ -148,10 +153,14 @@ export class Speaker {
   workerVoice() {
     if (this.prefs.voice === 'builtin:sam') return this.sam;
     if (this.prefs.voice === 'builtin:vox') return this.vox;
+    // "Device default" with no usable device voice (common on Linux): fall back to SAM
+    if (!this.prefs.voice.startsWith('builtin:') && this.sam && !this.voice()) return this.sam;
     return null;
   }
   workerName() { return this.workerVoice() === this.sam ? 'SAM (Software Automatic Mouth)' : 'VOX via VoxTalk'; }
   engineLabel() {
+    if (this.workerVoice() && !this.prefs.voice.startsWith('builtin:'))
+      return this.workerStatus || 'No device voice found, so SAM (Software Automatic Mouth) is used instead.';
     if (this.workerVoice()) return this.workerStatus || this.workerName() + ' (local, loads on first use)';
     if (!this.api) return 'Speech isn’t available in this browser.';
     const v = this.voice();

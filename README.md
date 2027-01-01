@@ -25,6 +25,11 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
 
 Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
 
+## Browser compatibility
+
+- **Voice:** WebCodecs Opus when the browser has it. Otherwise libopus 1.6.1 runs in WebAssembly in a dedicated worker (`public/opus-worker.js` and `opus.wasm`; provenance and build in `public/opus/README.txt` and `tools/build_opus_wasm.py`). This covers Firefox ESR 128 (WebCodecs audio arrived in Firefox 130) and Pale Moon. If the microphone runs at a different sample rate than the 48 kHz playback context, which Firefox can't connect, capture runs in a context at the device's native rate and is resampled to 48 kHz.
+- **Speech:** on Firefox and its forks every OS voice counts as local, since they have no network voices. Linux speech-dispatcher voices may not be flagged local. With **Device default** and no usable device voice, common on Linux, SAM speaks instead.
+
 ## Private messages and profiles
 
 When private messaging is enabled, right-click a user in the channel tree or select them and press Shift+F10. **Send private message** opens a separate composer addressed to that user. Enter sends and Escape cancels. Channel drafts stay separate. Messages use Mumble's session routing and are subject to server permissions and bridge filters. They are not end-to-end encrypted.

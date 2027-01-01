@@ -56,6 +56,8 @@ test('speech: local voices only, bounded plain text, event gating', () => {
   const remote = { default: true, localService: false }, local = { lang: 'en-US', localService: true };
   assert.equal(localVoice([remote]), null);
   assert.equal(localVoice([remote, local]), local);
+  assert.equal(localVoice([remote], 'en', undefined, true), remote);   // Firefox/Linux: speechd voices may lack localService
+  assert.equal(localVoice([remote], 'en', undefined, false), null);
   assert.equal(Array.from(speechText('a'.repeat(500))).length, 240);
   assert.equal(speechText('Read https://example.org now'), 'Read link now');
   assert.equal(speechText('<speak><prosody rate="x-fast">hi</prosody></speak>').includes('<'), false);

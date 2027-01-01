@@ -58,6 +58,9 @@ export async function serveAssets(req, res) {
     if (!route.startsWith('/') || !base || !assets.has(name)) return finish(404);
     const file = await realpath(path.join(base, name));
     if (path.relative(base, file) !== path.normalize(name)) return finish(404);
+    if (name === 'opus-worker.js') {   // libopus fallback for browsers without WebCodecs audio
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+    }
     if (name === 'sam-worker.js') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
     }
