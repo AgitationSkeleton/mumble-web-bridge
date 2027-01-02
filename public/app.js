@@ -989,6 +989,27 @@ soundSelf.onchange = () => store.set('soundSelf', soundSelf.checked);
 $('#sound-preview').onclick = playNotification;
 updateSound();
 
+// Preview a picker's sound as soon as it changes: clicking an option, or arrowing through the
+// focused dropdown (change fires per step on a closed select; keyup covers browsers that delay it).
+function previewOnChange(select, play) {
+  let last = select.value;
+  const go = () => {
+    if (select.value === last) return;
+    last = select.value;
+    if (select.value) { sounds.stop(); play(select.value); }
+  };
+  select.addEventListener('change', go);
+  select.addEventListener('keyup', (e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) go(); });
+}
+previewOnChange(soundSelect, () => {
+  if (!ctx && typeof AudioContext !== 'undefined') {
+    try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); } catch { try { ctx = new AudioContext(); } catch { ctx = null; } }
+  }
+  ctx?.resume().catch(() => {});
+  playNotification();
+});
+
+
 // speech settings
 for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-pause', 'pauseOnTalk'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {
   $(id).checked = !!speaker.prefs[key];
