@@ -275,3 +275,50 @@ body.ocean:has(#water) { background-image: none; background-color: #042649; }
 #pop-selfbox, #pop-chanbox { display: flex; flex-wrap: wrap; gap: 6px; }
 #pop-selfbox[hidden], #pop-chanbox[hidden], #pop-local[hidden] { display: none; }
 .popover .pop-btn:disabled { opacity: .55; cursor: default; }
+
+/* ---- Settings: tabs, pinned header, aligned rows ---- */
+#dlg-settings { align-items: center; }
+#dlg-settings .dialog.settings {
+  width: min(640px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+}
+.settings .set-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 0; }
+.settings .set-head h2 { margin: 0; flex: 1; }
+#dlg-settings .set-x { flex: none; width: auto; min-width: 0; padding: 0 9px; font-size: 18px; line-height: 24px; text-align: center; }
+.settings .set-tabs { display: flex; gap: 4px; padding: 10px 14px 0; flex-wrap: wrap; }
+.settings .set-tabs button { flex: 1 1 0; min-width: 0; padding: 5px 6px; }
+.settings .set-tabs button[aria-selected="false"] { opacity: .7; }
+.settings .set-tabs button[aria-selected="true"] { font-weight: bold; box-shadow: inset 0 -3px 0 currentColor; }
+.settings .set-body { flex: 1; min-height: 0; overflow: auto; padding: 2px 14px 14px; overscroll-behavior: contain; }
+.settings .set-pane[hidden] { display: none; }
+.settings fieldset { margin-top: 10px; }
+.settings .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.settings .check-grid[hidden] { display: none; }
+.settings label.row small { opacity: .8; }
+.settings label.slider {
+  display: grid; grid-template-columns: minmax(5.5em, 8.5em) 1fr 4em; grid-template-areas: "t i o";
+  align-items: center; gap: 10px; margin: 6px 0;
+}
+.settings label.slider > span { grid-area: t; }
+.settings label.slider > input { grid-area: i; margin: 0; }
+.settings label.slider > output { grid-area: o; text-align: right; font-variant-numeric: tabular-nums; }
+.settings .pick {
+  display: grid; grid-template-columns: minmax(5.5em, 8.5em) minmax(8em, 1fr) auto; grid-template-areas: "l s b";
+  align-items: center; gap: 6px 10px; margin: 6px 0;
+}
+.settings .pick.two { grid-template-columns: minmax(5.5em, 8.5em) minmax(8em, 1fr) auto auto; grid-template-areas: "l s b c"; }
+#dlg-settings .pick > button { min-width: 0; width: auto; padding-left: 10px; padding-right: 10px; }
+.settings .check-grid.modes { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.settings .pick > label { grid-area: l; margin: 0; }
+.settings .pick > select { grid-area: s; margin: 0; min-width: 0; }
+.settings .pick > button:first-of-type { grid-area: b; }
+.settings .pick > button:nth-of-type(2) { grid-area: c; }
+.settings #set-meter { margin-top: 2px; }
+@media (max-width: 520px) {
+  #dlg-settings { padding: 8px; }
+  #dlg-settings .dialog.settings { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  .settings label.slider { grid-template-columns: 1fr auto; grid-template-areas: "t o" "i i"; gap: 2px 8px; }
+  .settings .pick { grid-template-columns: 1fr auto; grid-template-areas: "l l" "s b"; }
+  .settings .pick.two { grid-template-columns: 1fr auto auto; grid-template-areas: "l l l" "s b c"; }
+  .settings .check-grid { grid-template-columns: 1fr; }
+}

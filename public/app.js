@@ -67,7 +67,7 @@ function applyTheme(value) {
   for (const picker of pickers) picker.value = theme;
   const fire = theme === 'redchanit' || theme === 'viosarcade';
   $('#water-options').hidden = !fire && theme !== 'ocean';
-  $('#motion-label').textContent = fire ? 'Animated fire background' : 'Animated underwater background';
+  $('#motion-label').textContent = fire ? 'Animated fire' : 'Animated water';
 }
 for (const picker of pickers) {
   for (const [key, label] of themes) picker.add(new Option(label, key));
@@ -933,7 +933,7 @@ const ACTIONS = {
   deaf: toggleDeaf,
   join: () => { if (selected?.kind === 'chan') joinChannel(selected.id); },
   listen: () => { setTimeout(openForSelected, 0); },
-  settings: () => showDialog('#dlg-settings'),
+  settings: () => { showDialog('#dlg-settings'); refreshSliderOutputs(); },
   'close-settings': () => hideDialog('#dlg-settings'),
   about: () => showDialog('#dlg-about'),
   'close-about': () => hideDialog('#dlg-about'),
@@ -1009,6 +1009,44 @@ previewOnChange(soundSelect, () => {
   playNotification();
 });
 
+
+// ---------- settings tabs and slider values ----------
+// tabs whose section has nothing to show (e.g. no message sounds configured) are hidden
+const setTabs = [...document.querySelectorAll('.set-tabs [role=tab]')].filter((t) => {
+  const empty = ![...document.getElementById(t.getAttribute('aria-controls')).querySelectorAll('fieldset')].some((f) => !f.hidden);
+  t.hidden = empty;
+  return !empty;
+});
+function selectSetTab(tab, focus) {
+  for (const t of setTabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  }
+  store.set('settingsTab', tab.id);
+  if (focus) tab.focus();
+}
+for (const t of setTabs) {
+  t.addEventListener('click', () => selectSetTab(t));
+  t.addEventListener('keydown', (e) => {
+    const i = setTabs.indexOf(t);
+    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? setTabs.length - 1 : -2;
+    if (j === -2) return;
+    e.preventDefault();
+    selectSetTab(setTabs[(j + setTabs.length) % setTabs.length], true);
+  });
+}
+selectSetTab(setTabs.find((t) => t.id === store.get('settingsTab', 'tab-voice')) || setTabs[0]);
+// value readouts for sliders whose output isn't driven elsewhere (no id)
+const sliderOutputs = [...document.querySelectorAll('.settings label.slider output:not([id])')].map((o) => {
+  const input = o.parentElement.querySelector('input[type=range]');
+  const show = () => { o.textContent = input.value + (o.dataset.unit || ''); };
+  input.addEventListener('input', show);
+  return show;
+});
+function refreshSliderOutputs() { for (const show of sliderOutputs) show(); }
+refreshSliderOutputs();
 
 // speech settings
 for (const [id, key] of [['#sp-on', 'enabled'], ['#sp-chat', 'chat'], ['#sp-self', 'selfOptIn'], ['#sp-pause', 'pauseOnTalk'], ['#sp-events', 'status'], ['#sp-private', 'privateOptIn']]) {

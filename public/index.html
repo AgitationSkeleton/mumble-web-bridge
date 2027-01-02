@@ -83,61 +83,86 @@
 </div>
 
 <div id="dlg-settings" class="dialog-wrap" hidden>
-  <div class="dialog">
-    <h2>Settings</h2>
-    <fieldset>
-      <legend>Transmit</legend>
-      <label class="row"><input type="radio" name="mode" value="vad" checked> Voice activity</label>
-      <label class="row"><input type="radio" name="mode" value="ptt"> Push to talk (hold the button or Space)</label>
-      <label class="row"><input type="radio" name="mode" value="cont"> Continuous</label>
-      <label>Voice activity threshold
-        <input type="range" id="thr" min="-70" max="-10" step="1" value="-45">
-      </label>
-      <div id="set-meter"><span id="set-meter-bar"></span><span id="set-meter-thr"></span></div>
-    </fieldset>
-    <fieldset>
-      <legend>Output</legend>
-      <label>Volume <input type="range" id="vol" min="0" max="200" step="5" value="100"></label>
-    </fieldset>
-    <fieldset>
-      <legend>Message sounds</legend>
-      <label>Sound <select id="message-sound"><option value="">Off</option></select></label>
-      <label class="row"><input type="checkbox" id="sound-self"> Play for my own messages too</label>
-      <label>Sound volume <output id="sound-level"></output>
-        <input type="range" id="sound-volume" min="0" max="100" step="1"></label>
-      <div class="btns left"><button type="button" id="sound-preview">Preview sound</button></div>
-      <p class="hint" role="status" id="sound-error" hidden></p>
-    </fieldset>
-    <fieldset>
-      <legend>Speech</legend>
-      <label class="row"><input type="checkbox" id="sp-on"> Speak events</label>
-      <label class="row"><input type="checkbox" id="sp-chat"> Chat messages</label>
-      <label class="row"><input type="checkbox" id="sp-self"> Read my own sent messages aloud</label>
-      <label class="row"><input type="checkbox" id="sp-events"> Server and status messages (connecting, joins, channel moves, mute and deafen)</label>
-      <label class="row"><input type="checkbox" id="sp-private"> Also speak private messages (people nearby could hear them)</label>
-      <label class="row"><input type="checkbox" id="sp-pause"> Pause speech while I talk</label>
-      <label>Voice <select id="sp-voice"></select></label>
-      <label>Speech volume <input type="range" id="sp-vol" min="0" max="100" step="5" value="80"></label>
-      <div class="btns left"><button type="button" id="sp-test">Test voice</button><button type="button" id="sp-stop">Stop</button></div>
-      <p class="hint" id="sp-engine"></p>
-      <p class="hint">Speech is generated on this device. No text is sent to a speech service.</p>
-    </fieldset>
-    <fieldset>
-      <legend>Appearance</legend>
-      <label class="row"><input type="checkbox" id="silk-icons" checked> Silk channel and user icons</label>
-      <label class="row"><input type="checkbox" id="silk-toolbar" checked> Silk menu and toolbar icons</label>
-      <label>Theme<select data-theme-picker></select></label>
-      <div id="xp-options" hidden>
-        <label class="row"><input type="checkbox" id="xp-bliss"> Bliss wallpaper</label>
-        <label class="row"><input type="checkbox" id="xp-glass"> Transparent chat and channel windows</label>
-      </div>
-      <div id="water-options">
-      <label class="row"><input type="checkbox" id="animated-water" checked aria-describedby="water-state"> <span id="motion-label">Animated underwater background</span></label>
-      <label class="row"><input id="water-force" type="checkbox"> Keep moving even at low FPS or with reduced motion</label>
-      <div class="hint" id="water-state"></div>
-      </div>
-    </fieldset>
-    <div class="btns"><button type="button" data-act="close-settings">Close</button></div>
+  <div class="dialog settings" role="dialog" aria-labelledby="set-title">
+    <div class="set-head">
+      <h2 id="set-title">Settings</h2>
+      <button type="button" class="set-x" data-act="close-settings" aria-label="Close settings">×</button>
+    </div>
+    <div class="set-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" role="tab" id="tab-voice" aria-controls="pane-voice" aria-selected="true">Voice</button>
+      <button type="button" role="tab" id="tab-sounds" aria-controls="pane-sounds" aria-selected="false" tabindex="-1">Sounds</button>
+      <button type="button" role="tab" id="tab-speech" aria-controls="pane-speech" aria-selected="false" tabindex="-1">Speech</button>
+      <button type="button" role="tab" id="tab-look" aria-controls="pane-look" aria-selected="false" tabindex="-1">Look</button>
+    </div>
+    <div class="set-body">
+      <section class="set-pane" id="pane-voice" role="tabpanel" aria-labelledby="tab-voice">
+        <fieldset>
+          <legend>Transmit</legend>
+          <div class="check-grid modes">
+            <label class="row"><input type="radio" name="mode" value="vad" checked> Voice activity</label>
+            <label class="row"><input type="radio" name="mode" value="ptt"> Push to talk <small>(button or Space)</small></label>
+            <label class="row"><input type="radio" name="mode" value="cont"> Continuous</label>
+          </div>
+          <label class="slider"><span>Activation level</span><input type="range" id="thr" min="-70" max="-10" step="1" value="-45"><output data-unit=" dB"></output></label>
+          <div id="set-meter"><span id="set-meter-bar"></span><span id="set-meter-thr"></span></div>
+        </fieldset>
+        <fieldset>
+          <legend>Output</legend>
+          <label class="slider"><span>Volume</span><input type="range" id="vol" min="0" max="200" step="5" value="100"><output data-unit="%"></output></label>
+        </fieldset>
+      </section>
+
+      <section class="set-pane" id="pane-sounds" role="tabpanel" aria-labelledby="tab-sounds" hidden>
+        <fieldset>
+          <legend>Message sounds</legend>
+          <div class="pick"><label for="message-sound">New message</label><select id="message-sound"><option value="">Off</option></select><button type="button" id="sound-preview">Play</button></div>
+          <label class="row"><input type="checkbox" id="sound-self"> Also for my own messages</label>
+          <label class="slider"><span>Volume</span><input type="range" id="sound-volume" min="0" max="100" step="1"><output id="sound-level"></output></label>
+          <p class="hint" role="status" id="sound-error" hidden></p>
+        </fieldset>
+      </section>
+
+      <section class="set-pane" id="pane-speech" role="tabpanel" aria-labelledby="tab-speech" hidden>
+        <fieldset>
+          <legend>Read aloud</legend>
+          <div class="check-grid">
+            <label class="row"><input type="checkbox" id="sp-on"> Text-to-speech on</label>
+            <label class="row"><input type="checkbox" id="sp-chat"> Chat messages</label>
+            <label class="row"><input type="checkbox" id="sp-self"> My own messages</label>
+            <label class="row"><input type="checkbox" id="sp-events"> Status: joins, moves, mute</label>
+            <label class="row" title="People near you could hear them"><input type="checkbox" id="sp-private"> Private messages</label>
+            <label class="row"><input type="checkbox" id="sp-pause"> Pause while I talk</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Voice</legend>
+          <div class="pick two"><label for="sp-voice">Voice</label><select id="sp-voice"></select><button type="button" id="sp-test">Test</button><button type="button" id="sp-stop">Stop</button></div>
+          <label class="slider"><span>Volume</span><input type="range" id="sp-vol" min="0" max="100" step="5" value="80"><output data-unit="%"></output></label>
+          <p class="hint" id="sp-engine"></p>
+          <p class="hint">Voices run on your device. Some download once, on first use.</p>
+        </fieldset>
+      </section>
+
+      <section class="set-pane" id="pane-look" role="tabpanel" aria-labelledby="tab-look" hidden>
+        <fieldset>
+          <legend>Appearance</legend>
+          <div class="pick"><label>Theme</label><select data-theme-picker aria-label="Theme"></select></div>
+          <div class="check-grid">
+            <label class="row"><input type="checkbox" id="silk-icons" checked> Icons in the channel list</label>
+            <label class="row"><input type="checkbox" id="silk-toolbar" checked> Icons in menus and toolbar</label>
+          </div>
+          <div id="xp-options" class="check-grid" hidden>
+            <label class="row"><input type="checkbox" id="xp-bliss"> Bliss wallpaper</label>
+            <label class="row"><input type="checkbox" id="xp-glass"> See-through windows</label>
+          </div>
+          <div id="water-options">
+            <label class="row"><input type="checkbox" id="animated-water" checked aria-describedby="water-state"> <span id="motion-label">Animated background</span></label>
+            <label class="row"><input id="water-force" type="checkbox"> Animate even on slow devices or with reduced motion</label>
+            <div class="hint" id="water-state"></div>
+          </div>
+        </fieldset>
+      </section>
+    </div>
   </div>
 </div>
 

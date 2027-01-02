@@ -176,11 +176,11 @@ export class Speaker {
   }
   engineLabel() {
     if (this.workerVoice() === this.sam && !this.prefs.voice.startsWith('builtin:'))
-      return this.workerStatus || 'No device voice found, so SAM (Software Automatic Mouth) is used instead.';
-    if (this.workerVoice()) return this.workerStatus || this.workerName() + ' (local, loads on first use)';
+      return this.workerStatus || 'No device voice here, so SAM is used.';
+    if (this.workerVoice()) return this.workerStatus || this.workerName() + ' · downloads on first use';
     if (!this.api) return 'Speech isn’t available in this browser.';
     const v = this.voice();
-    return v ? `On-device voice: ${v.name}` : 'No on-device voice found, so events are shown but not spoken.';
+    return v ? `Device voice: ${v.name}` : 'No voice available, so nothing is spoken.';
   }
   state() {
     const live = this.getState();
@@ -258,7 +258,7 @@ export class Speaker {
       this.onStatus?.();
     }, error => {
       if (this.current !== ev) return;
-      this.workerStatus = error ? this.workerName() + ' unavailable. Retry or choose a device voice.' : this.workerName() + ' (local)';
+      this.workerStatus = error ? this.workerName() + ' failed to load. Try again or pick another voice.' : this.workerName() + ' (local)';
       this.current = null;
       this.busy = false;
       this.onStatus?.();
