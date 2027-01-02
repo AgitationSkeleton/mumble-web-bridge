@@ -187,6 +187,40 @@ function sanitize(html) {
 function escapeHtml(s) { return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function linkify(s) { return escapeHtml(s).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)"']/gi, (u) => `<a href="${u}">${u}</a>`); }
 
+// ---------- chat markup (display only): >greentext, <pinktext, ==redtext== ----------
+const MARKUP_SKIP = new Set(['A', 'CODE', 'PRE', 'TT']);
+const MARKUP_BLOCK = new Set(['P', 'DIV', 'LI', 'TD', 'TH', 'BLOCKQUOTE', 'CENTER', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'TABLE', 'THEAD', 'TBODY', 'TR', 'HR', 'PRE']);
+function redtext(node) {
+  for (const n of [...node.childNodes]) {
+    if (n.nodeType === 1) { if (!MARKUP_SKIP.has(n.tagName)) redtext(n); continue; }
+    if (n.nodeType !== 3 || !n.nodeValue.includes('==')) continue;
+    const parts = n.nodeValue.split(/==(?=\S)(.+?)(?<=\S)==/);
+    if (parts.length < 3) continue;
+    const out = parts.map((p, i) => {
+      if (i % 2 === 0) return document.createTextNode(p);
+      const s = document.createElement('span'); s.className = 'redtext'; s.textContent = p; return s;
+    });
+    n.replaceWith(...out);
+  }
+}
+function quoteLines(node) {
+  let line = [];
+  const flush = () => {
+    const text = line.map((n) => n.textContent).join('').trimStart();
+    const cls = text.startsWith('>') ? 'greentext' : text.startsWith('<') ? 'pinktext' : '';
+    if (cls) { const s = document.createElement('span'); s.className = cls; line[0].before(s); s.append(...line); }
+    line = [];
+  };
+  for (const n of [...node.childNodes]) {
+    if (n.nodeType === 1 && (n.tagName === 'BR' || MARKUP_BLOCK.has(n.tagName))) {
+      if (line.length) flush();
+      if (n.tagName !== 'BR' && n.tagName !== 'PRE') quoteLines(n);
+    } else line.push(n);
+  }
+  if (line.length) flush();
+}
+function chatMarkup(frag) { redtext(frag); quoteLines(frag); return frag; }
+
 // ---------- connection ----------
 function send(name, obj) {
   if (!ws || ws.readyState !== 1) return;
@@ -360,7 +394,7 @@ function onMessage(type, p) {
       const who = document.createElement('span'); who.className = 'who';
       const priv = m.session && m.session.length && !(m.channel_id && m.channel_id.length);
       who.textContent = (from ? from.name : 'Server') + (priv ? ' (private)' : '') + ': ';
-      const body = sanitize(m.message || '');
+      const body = chatMarkup(sanitize(m.message || ''));
       // speak the visible text only (sanitized DOM), never the raw markup
       const visible = document.createElement('div'); visible.append(body.cloneNode(true));
       wrap.append(who, body);
@@ -841,7 +875,7 @@ function sendChat(input, recipient = null) {
   send('TextMessage', { ...target, message: html });
   const wrap = document.createElement('span');
   const who = document.createElement('span'); who.className = 'who'; who.textContent = recipient ? 'You to ' + recipient.name + ' (private): ' : (u ? u.name : 'You') + ': ';
-  wrap.append(who, sanitize(html));
+  wrap.append(who, chatMarkup(sanitize(html)));
   pendingEcho.push({ wrap, text, private: !!recipient });
   input.value = '';
   return true;

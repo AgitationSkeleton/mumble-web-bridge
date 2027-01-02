@@ -322,3 +322,8 @@ body.ocean:has(#water) { background-image: none; background-color: #042649; }
   .settings .pick.two { grid-template-columns: 1fr auto auto; grid-template-areas: "l l l" "s b c"; }
   .settings .check-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- chat markup ---- */
+.greentext{color:var(--greentext,#789922)}
+.pinktext{color:var(--pinktext,#e0727f)}
+.redtext{color:var(--redtext,#e0201b);font-weight:bold}
