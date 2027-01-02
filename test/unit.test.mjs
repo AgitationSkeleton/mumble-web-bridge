@@ -70,6 +70,13 @@ test('speech: local voices only, bounded plain text, event gating', () => {
   assert.ok(maySpeak({ ...e, private: true }, { ...s, privateOptIn: true }));
   assert.ok(maySpeak({ ...e, self: true }, { ...s, selfOptIn: true }));
   assert.equal(maySpeak({ ...e, self: true }, { ...s, selfOptIn: false }), false);
+  // desktop-Mumble-style status announcements
+  assert.ok(maySpeak({ kind: 'joined', generation: 1 }, s));
+  for (const kind of ['welcome', 'connecting', 'connected', 'mic', 'self', 'disconnected', 'error'])
+    assert.ok(maySpeak({ kind, generation: 1 }, { ...s, synced: false, deaf: true }), kind);
+  assert.equal(maySpeak({ kind: 'joined', generation: 1 }, { ...s, synced: false }), false);
+  assert.equal(maySpeak({ kind: 'welcome', generation: 1 }, { ...s, status: false }), false);
+  assert.equal(maySpeak({ kind: 'chat', generation: 1 }, { ...s, deaf: true }), false);
 });
 
 test('ip ranges: v4/v6 CIDR, merge, /64 grouping', () => {

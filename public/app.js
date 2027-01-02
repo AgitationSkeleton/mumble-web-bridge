@@ -200,6 +200,8 @@ function connect(nick) {
   sys('Welcome to Mumble.');
   sys(`Connecting to server ${SITE.serverLabel}.`);
   generation++; speaker.cancel();
+  speak('welcome', 'Welcome to Mumble.');
+  speak('connecting', `Connecting to server ${SITE.serverLabel}.`);
   setStatus('Connecting…');
   const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
   const sock = new WebSocket(url);
@@ -218,7 +220,6 @@ function connect(nick) {
     const wasOnline = online;
     const wasSynced = synced;
     goOffline();
-    if (wasSynced) { speaker.cancel(); speaker.say({ kind: 'disconnected', text: 'Disconnected', generation }); }
     if (e.code === 1006 && !wasOnline && !synced) showConnect('Could not reach the voice bridge. Try again in a moment.');
     else if (e.code === 1013 || e.reason === 'Busy') showConnect('The web bridge is full right now.');
     else if (!document.querySelector('#dlg-connect:not([hidden])')) showConnect(lastReject || 'Disconnected.');
@@ -232,6 +233,7 @@ const pendingEcho = [];                     // own chat lines waiting for the br
 function onControl(m, nick) {
   if (m.t === 'queue') {
     setStatus(`Waiting for a free slot (#${m.pos}, about ${m.eta}s)…`);
+    if (m.pos !== lastQueuePos) speak('connecting', `You're number ${m.pos} in line.`);
     if (m.pos !== lastQueuePos) sys(`Lots of people are joining right now; you're #${m.pos} in line (about ${m.eta}s).`);
     lastQueuePos = m.pos;
   } else if (m.t === 'open') {
@@ -279,7 +281,10 @@ function goOffline(silent) {
   setTransmit(false);
   vin?.stop(); vin = null; micOk = false;
   vout?.close();
-  if (was && !silent) sys('Disconnected from server.');
+  if (was && !silent) { sys('Disconnected from server.'); speak('disconnected', lastReject ? `Disconnected. ${lastReject}` : 'Disconnected from server.'); }
+  // like desktop Mumble: an empty channel tree makes the disconnect obvious
+  channels = new Map(); users = new Map(); selected = null; me = null;
+  renderTree();
   closePopover();
   closeUserDialog();
   pendingEcho.length = 0;
@@ -392,10 +397,10 @@ function onUserState(m) {
       else { sys(`${u.name} moved to ${chan ? chan.name : 'another channel'}.`); speak('moved', `${u.name} moved to ${chan ? chan.name : 'another channel'}`); }
     }
     if (u.session === me && m.actor !== undefined && m.actor !== me) {
-      if (m.mute !== undefined) err(m.mute ? 'You were muted by an admin.' : 'You were unmuted by an admin.');
-      if (m.deaf !== undefined) err(m.deaf ? 'You were deafened by an admin.' : 'You were undeafened by an admin.');
+      if (m.mute !== undefined) { err(m.mute ? 'You were muted by an admin.' : 'You were unmuted by an admin.'); speak('self', m.mute ? 'You were muted by an admin.' : 'You were unmuted by an admin.'); }
+      if (m.deaf !== undefined) { err(m.deaf ? 'You were deafened by an admin.' : 'You were undeafened by an admin.'); speak('self', m.deaf ? 'You were deafened by an admin.' : 'You were undeafened by an admin.'); }
     }
-    if (u.session === me && m.suppress !== undefined) sys(m.suppress ? 'You are suppressed in this channel.' : 'You are no longer suppressed.');
+    if (u.session === me && m.suppress !== undefined) { sys(m.suppress ? 'You are suppressed in this channel.' : 'You are no longer suppressed.'); speak('self', m.suppress ? 'You are suppressed.' : 'You are no longer suppressed.'); }
   }
   if (u.session === me) {
     if (m.self_mute !== undefined) selfMute = m.self_mute;
@@ -443,9 +448,11 @@ async function startAudio() {
     checkWater();   // re-measure the animated background once voice capture is running
     micOk = true;
     sys(settings.mode === 'ptt' ? 'Microphone ready. Hold "Hold to talk" or Space to talk.' : 'Microphone ready.');
+    speak('mic', 'Microphone ready.');
   } catch (e) {
     vin = null; micOk = false;
     err('Microphone unavailable (' + (e.name || e.message) + '). You can still listen and chat.');
+    speak('mic', 'Microphone unavailable.');
     if (!selfMute) toggleMute();
   }
   updateUi();
@@ -485,10 +492,12 @@ setInterval(() => { const now = performance.now(); for (const u of users.values(
 // ---------- self actions ----------
 function toggleMute() {
   if (!online) return;
+  const selfWasDeaf = selfDeaf;
   if (selfDeaf) { selfDeaf = false; selfMute = false; }
   else selfMute = !selfMute;
   send('UserState', { session: me, self_mute: selfMute, self_deaf: selfDeaf });
   vout?.setDeaf(selfDeaf);
+  speak('self', selfMute ? 'Muted.' : selfWasDeaf ? 'Unmuted and undeafened.' : 'Unmuted.');
   updateUi();
 }
 function toggleDeaf() {
@@ -497,6 +506,7 @@ function toggleDeaf() {
   if (selfDeaf) { selfMute = true; speaker.cancel(); sounds.stop(); }
   send('UserState', { session: me, self_mute: selfMute, self_deaf: selfDeaf });
   vout?.setDeaf(selfDeaf);
+  speak('self', selfDeaf ? 'Muted and deafened.' : 'Undeafened.');
   updateUi();
 }
 function joinChannel(id) {

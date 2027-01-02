@@ -33,12 +33,18 @@ export function speechText(text, isName = false) {
   return Array.from(plain).slice(0, isName ? 40 : 240).join('');
 }
 
+// Status announcements, like desktop Mumble's text-to-speech log: connection progress and your
+// own state are spoken before sync and while deafened; others' joins/moves need sync; chat also
+// needs you to be undeafened.
+export const STATUS_KINDS = ['welcome', 'connecting', 'connected', 'disconnected', 'error', 'mic', 'self'];
+export const ACTIVITY_KINDS = ['joined', 'moved', 'left', 'kicked', 'banned'];
 export function maySpeak(event, state) {
-  if (!state.enabled || !state.synced || state.deaf || state.transmitting ||
+  if (!state.enabled || state.transmitting ||
       event.generation !== state.generation || !Number.isSafeInteger(state.generation)) return false;
-  if (event.kind === 'chat') return !!(state.chat && state.chatAllowed && (!event.self || state.selfOptIn === true) &&
+  if (event.kind === 'chat') return !!(state.synced && !state.deaf && state.chat && state.chatAllowed && (!event.self || state.selfOptIn === true) &&
     !event.muted && (!event.private || state.privateOptIn === true));
-  return !!state.status && ['connected', 'joined', 'moved', 'left', 'kicked', 'banned', 'disconnected'].includes(event.kind);
+  if (STATUS_KINDS.includes(event.kind)) return !!state.status;
+  return !!state.status && !!state.synced && ACTIVITY_KINDS.includes(event.kind);
 }
 
 // Count pending loads too: two messages can arrive before the first decode completes.
