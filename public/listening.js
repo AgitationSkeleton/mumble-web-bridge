@@ -105,16 +105,19 @@ const MAX_QUEUE = 64, EXPIRE_MS = 120000, UTTER_TIMEOUT_MS = 20000;
 
 export class Speaker {
   // getState() -> the state object maySpeak() expects (without `enabled`/`chat`/... which come from prefs)
-  constructor(store, getState, audioContext, enableVox = false, enableSam = false) {
+  constructor(store, getState, audioContext, enableVox = false, enableSam = false, xpVoices = []) {
     this.audioContext = audioContext;
     this.vox = enableVox ? new SpeechPlayer('./vox-worker.js?use-scheduling-api', 11025) : null;
     this.sam = enableSam ? new SpeechPlayer('./sam-worker.js', 22050) : null;
+    // Microsoft Sam / Mike / Mary: the XP voices, reconstructed in C and run locally (xpvoice-worker.js)
+    this.xp = new Map((Array.isArray(xpVoices) ? xpVoices : []).filter((n) => ['Sam', 'Mike', 'Mary'].includes(n))
+      .map((n) => [n, new SpeechPlayer(`./xpvoice-worker.js?voice=${n}`, 22050)]));
     this.store = store;
     this.getState = getState;
     this.prefs = {
       pauseOnTalk: store.get('speechPauseOnTalk', false) === true,
       enabled: store.get('speech', true), chat: store.get('speechChat', true), status: store.get('speechEvents', true),
-      privateOptIn: store.get('speechPrivate', false), selfOptIn: store.get('speechSelf', true), voice: store.get('speechVoice', ''), volume: store.get('speechVolume', 80),
+      privateOptIn: store.get('speechPrivate', false), selfOptIn: store.get('speechSelf', true), voice: store.get('speechVoice', 'auto'), volume: store.get('speechVolume', 80),
     };
     this.queue = [];
     this.holds = new Set();
@@ -153,13 +156,20 @@ export class Speaker {
   workerVoice() {
     if (this.prefs.voice === 'builtin:sam') return this.sam;
     if (this.prefs.voice === 'builtin:vox') return this.vox;
+    if (this.prefs.voice.startsWith('builtin:xp-') && this.xp.has(this.prefs.voice.slice(11))) return this.xp.get(this.prefs.voice.slice(11));
+    // Automatic (the default): Microsoft Sam when offered, else the device voice, else SAM
+    if (this.prefs.voice === 'auto' && this.xp.has('Sam')) return this.xp.get('Sam');
     // "Device default" with no usable device voice (common on Linux): fall back to SAM
     if (!this.prefs.voice.startsWith('builtin:') && this.sam && !this.voice()) return this.sam;
     return null;
   }
-  workerName() { return this.workerVoice() === this.sam ? 'SAM (Software Automatic Mouth)' : 'VOX via VoxTalk'; }
+  workerName() {
+    const w = this.workerVoice();
+    for (const [n, v] of this.xp) if (v === w) return `Microsoft ${n} (Windows XP voice)`;
+    return w === this.sam ? 'SAM (Software Automatic Mouth)' : 'VOX via VoxTalk';
+  }
   engineLabel() {
-    if (this.workerVoice() && !this.prefs.voice.startsWith('builtin:'))
+    if (this.workerVoice() === this.sam && !this.prefs.voice.startsWith('builtin:'))
       return this.workerStatus || 'No device voice found, so SAM (Software Automatic Mouth) is used instead.';
     if (this.workerVoice()) return this.workerStatus || this.workerName() + ' (local, loads on first use)';
     if (!this.api) return 'Speech isn’t available in this browser.';

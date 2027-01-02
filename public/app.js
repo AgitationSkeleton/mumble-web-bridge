@@ -107,7 +107,7 @@ function savePref(session, lp) {
   store.set('userPrefs', savedPrefs);
 }
 let generation = 0;               // bumps on every connection so stale speech never plays
-const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true, SITE.sam === true);
+const speaker = new Speaker(store, () => ({ synced, deaf: selfDeaf, transmitting: talking, generation, chatAllowed: policy.text }), () => ctx, SITE.vox === true, SITE.sam === true, Array.isArray(SITE.xpVoices) ? SITE.xpVoices : []);
 const sounds = new MessageSounds(speaker);
 function speak(kind, text, extra = {}) {
   if (kind === 'chat' && synced && !selfDeaf && !extra.server && !extra.muted && (!extra.self || soundSelf.checked)) playNotification();
@@ -989,12 +989,13 @@ $('#sp-vol').addEventListener('input', () => speaker.setPref('volume', Number($(
 function fillVoices() {
   const sel = $('#sp-voice');
   sel.textContent = '';
-  const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Device default';
-  sel.append(auto);
+  sel.add(new Option(speaker.xp.has('Sam') ? 'Automatic (Microsoft Sam)' : 'Automatic', 'auto'));
+  sel.add(new Option('Device default', ''));
+  for (const n of speaker.xp.keys()) sel.add(new Option(`Microsoft ${n} (Windows XP)`, 'builtin:xp-' + n));
   if (speaker.sam) sel.add(new Option('SAM (Software Automatic Mouth)', 'builtin:sam'));
   if (speaker.vox) sel.add(new Option('VOX (VoxTalk)', 'builtin:vox'));
   for (const v of speaker.localVoices()) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.append(o); }
-  sel.value = speaker.prefs.voice && [...sel.options].some((o) => o.value === speaker.prefs.voice) ? speaker.prefs.voice : '';
+  sel.value = [...sel.options].some((o) => o.value === speaker.prefs.voice) ? speaker.prefs.voice : 'auto';
   $('#sp-engine').textContent = speaker.engineLabel();
 }
 speaker.onStatus = () => { $('#sp-engine').textContent = speaker.engineLabel(); };

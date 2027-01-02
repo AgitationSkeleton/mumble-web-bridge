@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 
 const TYPES = {
   '.wav': 'audio/wav',
+  '.spd': 'application/octet-stream', '.sdf': 'application/octet-stream', '.lxa': 'application/octet-stream',
   '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8',
   '.bin': 'application/octet-stream', '.gz': 'application/gzip',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -58,6 +59,9 @@ export async function serveAssets(req, res) {
     if (!route.startsWith('/') || !base || !assets.has(name)) return finish(404);
     const file = await realpath(path.join(base, name));
     if (path.relative(base, file) !== path.normalize(name)) return finish(404);
+    if (name === 'xpvoice-worker.js') {   // Microsoft Sam/Mike/Mary reconstruction, runs in the browser
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
+    }
     if (name === 'opus-worker.js') {   // libopus fallback for browsers without WebCodecs audio
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
     }

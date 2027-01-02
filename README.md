@@ -25,6 +25,16 @@ browser ──HTTPS/WSS──> your reverse proxy or tunnel ──> bridge (127.
 
 Voice needs a browser with WebCodecs audio, which current Chrome, Edge, Opera and Firefox have. Other browsers can still chat.
 
+## Windows XP voices (Microsoft Sam, Mike, Mary)
+
+These run **in the visitor's browser**. The engine is [ms-sam-mike-mary-decomp](https://github.com/KamiKitsune420/ms-sam-mike-mary-decomp) (MIT), a portable C reconstruction of the XP engine with no Microsoft code, compiled to `public/xpvoice.wasm` (see `tools/xpvoice/`). `public/xpvoice-worker.js` downloads the wasm and the voice's data on first use and runs under a wasm-only CSP; the server only serves static files.
+
+To turn it on:
+1. Put your own copies of `Sam.spd`, `Sam.sdf`, `Mike.spd`, `Mike.sdf`, `Mary.spd`, `Mary.sdf`, `LTTS1033.LXA` and `r1033tts.LXA` in `public/xpvoices/`. They're Microsoft's files, from a Windows XP install or the SAPI 5.1 runtime, and are kept out of git.
+2. Set `SITE.xpVoices` to `['Sam', 'Mike', 'Mary']` in `public/config.js`.
+
+The speech setting **Automatic** then uses Microsoft Sam; it's the default. Downloads are about 3 MB for Sam (voice plus lexicons) and about 2 MB for each further voice.
+
 ## Browser compatibility
 
 - **Voice:** WebCodecs Opus when the browser has it. Otherwise libopus 1.6.1 runs in WebAssembly in a dedicated worker (`public/opus-worker.js` and `opus.wasm`; provenance and build in `public/opus/README.txt` and `tools/build_opus_wasm.py`). This covers Firefox ESR 128 (WebCodecs audio arrived in Firefox 130) and Pale Moon. If the microphone runs at a different sample rate than the 48 kHz playback context, which Firefox can't connect, capture runs in a context at the device's native rate and is resampled to 48 kHz.

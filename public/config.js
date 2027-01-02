@@ -4,6 +4,7 @@ export const SITE = {
   messageSounds: {}, // e.g. { chime: 'Chime' } for public/sounds/chime.wav
   sam: false, // Software Automatic Mouth (local WebAssembly)
   vox: false, // Install the optional runtime first. See README.
+  xpVoices: [], // e.g. ['Sam', 'Mike', 'Mary'] after placing your own voice files in public/xpvoices/ (see tools/xpvoice/README.md)
   adminUserIds: [], // Additional registered IDs to label as admins. Display only.
   title: 'Mumble Web',
   serverName: 'My Mumble Server',

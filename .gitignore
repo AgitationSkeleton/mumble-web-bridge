@@ -6,3 +6,4 @@ ecosystem.config.cjs
 /public/vox/
 /server/filters/slurs.txt
 /public/sam.wasm
+public/xpvoices/
